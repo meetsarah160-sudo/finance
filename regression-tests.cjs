@@ -671,3 +671,92 @@ test('public repository files contain zero hardcoded personal names, medical his
     assert.equal(hit, null, `Public file ${name} leaked private pattern: ${hit && hit[0]}`);
   }
 });
+
+function authCallbackHarness({ hash = '', search = '', session = null, fireEarlyEvent = null } = {}) {
+  const loc = { origin: 'https://example.github.io', pathname: '/finance/', hash, search };
+  const notices = { innerHTML: '', style: {}, hidden: true, classList: { add(c) { if (c === 'hidden') notices.hidden = true; }, remove(c) { if (c === 'hidden') notices.hidden = false; }, contains(c) { return c === 'hidden' ? notices.hidden : false; } } };
+  const modals = new Map();
+  const toasts = [];
+  const replacedUrls = [];
+  let authCb = null;
+  let profilePickerCalls = 0;
+  const db = {
+    auth: {
+      onAuthStateChange(cb) {
+        authCb = cb;
+        if (fireEarlyEvent) cb(fireEarlyEvent, session);
+        return { data: { subscription: { unsubscribe() {} } } };
+      },
+      async getSession() { return { data: { session }, error: null }; },
+      async setSession() { return { data: { session }, error: null }; },
+      async verifyOtp() { return { data: { session }, error: session ? null : { message: 'otp_expired' } }; }
+    },
+    from() { return { select() { return this; } }; }
+  };
+  const makeNode = () => ({ value: '', style: {}, innerHTML: '', textContent: '', classList: { add() {}, remove() {}, contains() { return false; } }, querySelector() { return null; }, addEventListener() {}, remove() {} });
+  const cache = new Map();
+  const context = vm.createContext({
+    console, crypto, Date, URLSearchParams,
+    setTimeout(fn) { fn(); }, clearTimeout() {}, setInterval() {}, clearInterval() {},
+    localStorage: { getItem: k => cache.get(k) || null, setItem: (k, v) => cache.set(k, v), removeItem: k => cache.delete(k) },
+    history: { replaceState(_s, _t, u) { replacedUrls.push(u); loc.hash = ''; loc.search = ''; } },
+    window: {
+      location: loc,
+      supabase: {
+        createClient() {
+          // Simulate supabase-js v2.75.0 stripping URL hash during _initialize() BEFORE window.onload
+          loc.hash = '';
+          return db;
+        }
+      },
+      addEventListener() {}
+    },
+    document: {
+      body: { appendChild(el) { if (el && el.id) modals.set(el.id, el); } },
+      createElement() { const el = makeNode(); el.remove = () => { if (el.id) modals.delete(el.id); }; return el; },
+      getElementById(id) {
+        if (id === 'loginAuthNotice') return notices;
+        if (modals.has(id)) return modals.get(id);
+        return null;
+      },
+      querySelectorAll: () => [],
+      querySelector: () => null,
+      addEventListener() {},
+      documentElement: { style: {} }
+    },
+    navigator: {}, location: loc, confirm: () => true
+  });
+  vm.runInContext(source, context);
+  context.showToast = (m, t) => toasts.push({ m, t });
+  context.afterAuthEnterProfilePicker = async () => { profilePickerCalls += 1; };
+  return { context, loc, notices, modals, toasts, replacedUrls, getAuthCb: () => authCb, getProfilePickerCalls: () => profilePickerCalls };
+}
+
+test('password recovery captures hash before createClient strips it and opens recovery modal instead of profile picker', async () => {
+  const h = authCallbackHarness({
+    hash: '#access_token=tok_abc&refresh_token=ref_def&type=recovery',
+    session: { user: { id: 'uid-1', email: 'demo@example.com' } },
+    fireEarlyEvent: 'PASSWORD_RECOVERY'
+  });
+  // Confirm createClient stripped window.location.hash before window.onload ran
+  assert.equal(h.loc.hash, '');
+  assert.ok(h.modals.has('recoveryPasswordModal'));
+  await h.context.window.onload();
+  assert.ok(h.modals.has('recoveryPasswordModal'));
+  assert.equal(h.getProfilePickerCalls(), 0);
+  assert.match(h.modals.get('recoveryPasswordModal').innerHTML, /demo@example\.com/);
+});
+
+test('expired or invalid recovery link shows visible notice on login page instead of silent blank form', async () => {
+  const h = authCallbackHarness({
+    hash: '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired',
+    session: null
+  });
+  assert.equal(h.loc.hash, '');
+  await h.context.window.onload();
+  assert.equal(h.notices.hidden, false);
+  assert.match(h.notices.innerHTML, /已过期|已失效/);
+  assert.ok(h.toasts.some(t => t.t === 'error' && /过期|失效/.test(t.m)));
+  assert.ok(h.replacedUrls.includes('https://example.github.io/finance/'));
+  assert.equal(h.modals.has('recoveryPasswordModal'), false);
+});

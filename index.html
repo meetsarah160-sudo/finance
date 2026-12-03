@@ -2988,6 +2988,7 @@
     <div id="loginPage" class="login-container">
         <h1>💰 财务管理</h1>
         <p class="subtitle">云同步 · 多设备 · 数据分析</p>
+        <div id="loginAuthNotice" class="hidden" style="margin-bottom: 16px; padding: 12px 14px; border-radius: 10px; font-size: 13px; line-height: 1.6; text-align: left;"></div>
         <input type="email" id="loginEmail" placeholder="邮箱" autocomplete="email">
         <input type="password" id="loginPassword" placeholder="密码" autocomplete="current-password">
         <button class="login-btn" id="loginBtn" onclick="login()">🚀 登录</button>
@@ -3606,7 +3607,72 @@
         const SUPABASE_URL = 'https://prenbykygxskibdufhol.supabase.co';
         const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InByZW5ieWt5Z3hza2liZHVmaG9sIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjkwMDg0NDIsImV4cCI6MjA4NDU4NDQ0Mn0.45cg3ICRfd6N0aUFzbwFm5OMz44sghYaqtay255DAfg';
 
+        // 必须在 createClient() 自动清理 URL hash/query 前同步捕获密码恢复与报错参数
+        function parseAuthUrlParams(loc) {
+            const rawHash = String(loc?.hash || '').replace(/^#/, '');
+            const rawSearch = String(loc?.search || '').replace(/^\?/, '');
+            const readMap = (raw) => {
+                const out = {};
+                if (!raw) return out;
+                if (typeof URLSearchParams === 'function') {
+                    new URLSearchParams(raw).forEach((v, k) => { out[k] = v; });
+                    return out;
+                }
+                raw.split('&').forEach(part => {
+                    const idx = part.indexOf('=');
+                    if (idx > 0) {
+                        out[decodeURIComponent(part.slice(0, idx))] = decodeURIComponent(part.slice(idx + 1).replace(/\+/g, ' '));
+                    }
+                });
+                return out;
+            };
+            const h = readMap(rawHash);
+            const s = readMap(rawSearch);
+            const pick = (k) => h[k] || s[k] || '';
+            const type = pick('type');
+            const accessToken = pick('access_token');
+            const refreshToken = pick('refresh_token');
+            const tokenHash = pick('token_hash');
+            const code = pick('code');
+            const error = pick('error');
+            const errorCode = pick('error_code');
+            const errorDescription = pick('error_description');
+            return {
+                type,
+                accessToken,
+                refreshToken,
+                tokenHash,
+                code,
+                error,
+                errorCode,
+                errorDescription,
+                isRecovery: type === 'recovery' || rawHash.includes('type=recovery') || rawSearch.includes('type=recovery'),
+                hasError: Boolean(error || errorCode || errorDescription)
+            };
+        }
+
+        const INITIAL_AUTH_URL = parseAuthUrlParams(
+            typeof window !== 'undefined' && window.location ? window.location : (typeof location !== 'undefined' ? location : {})
+        );
+        let pendingPasswordRecovery = INITIAL_AUTH_URL.isRecovery && !INITIAL_AUTH_URL.hasError;
+        let recoverySessionEmail = '';
+        let recoverySessionUserId = null;
+
         const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // 必须在 createClient() 后立即订阅，避免 PASSWORD_RECOVERY 在 window.onload 前触发被漏接
+        if (db && db.auth && typeof db.auth.onAuthStateChange === 'function') {
+            db.auth.onAuthStateChange((event, session) => {
+                if (event === 'PASSWORD_RECOVERY') {
+                    pendingPasswordRecovery = true;
+                    if (session?.user?.id) recoverySessionUserId = session.user.id;
+                    if (session?.user?.email) recoverySessionEmail = session.user.email;
+                    if (typeof document !== 'undefined' && document.body && typeof showRecoveryPasswordModal === 'function') {
+                        setTimeout(() => showRecoveryPasswordModal(), 0);
+                    }
+                }
+            });
+        }
 
         // 默认类目（通用模板）
         const DEFAULT_CATEGORIES = [
@@ -6030,6 +6096,11 @@ function renderBudgetCheckup() {
                     return;
                 }
                 showToast('重置邮件已发送，请打开邮件里的链接设置新密码', 'success');
+                showLoginAuthNotice(
+                    '📬 重置邮件已发送',
+                    '请打开你的邮箱（如收件箱未见请查垃圾箱），并在 1 小时内直接打开最新邮件里的重置链接。',
+                    'info'
+                );
             } catch (error) {
                 console.error('发送重置邮件失败:', error);
                 showToast('发送失败：' + (error.message || ''), 'error');
@@ -6055,8 +6126,37 @@ function renderBudgetCheckup() {
             }
         }
 
+        function showLoginAuthNotice(title, detail, tone = 'error') {
+            const box = document.getElementById('loginAuthNotice');
+            if (!box) return;
+            const styles = tone === 'info'
+                ? { bg: '#ebf8ff', border: '#90cdf4', color: '#2c5282' }
+                : { bg: '#fff5f5', border: '#feb2b2', color: '#9b2c2c' };
+            box.style.background = styles.bg;
+            box.style.border = `1px solid ${styles.border}`;
+            box.style.color = styles.color;
+            box.innerHTML = `<div style="font-weight: 700; margin-bottom: 4px;">${escapeHtml(title)}</div><div>${escapeHtml(detail)}</div>`;
+            box.classList.remove('hidden');
+        }
+
+        function clearLoginAuthNotice() {
+            const box = document.getElementById('loginAuthNotice');
+            if (!box) return;
+            box.innerHTML = '';
+            box.classList.add('hidden');
+        }
+
         function showRecoveryPasswordModal() {
-            if (document.getElementById('recoveryPasswordModal')) return;
+            clearLoginAuthNotice();
+            const existing = document.getElementById('recoveryPasswordModal');
+            if (existing) {
+                const emailTip = existing.querySelector('#recoveryAccountHint');
+                if (emailTip && recoverySessionEmail) {
+                    emailTip.textContent = `正在为 ${recoverySessionEmail} 设置新密码`;
+                    emailTip.style.display = 'block';
+                }
+                return;
+            }
 
             const modal = document.createElement('div');
             modal.className = 'modal-overlay';
@@ -6064,16 +6164,17 @@ function renderBudgetCheckup() {
             modal.innerHTML = `
                 <div class="modal">
                     <h3>🔑 设置新密码</h3>
+                    <p id="recoveryAccountHint" style="font-size: 13px; color: var(--gray-600); margin: -6px 0 14px; ${recoverySessionEmail ? '' : 'display:none;'}">${recoverySessionEmail ? `正在为 ${escapeHtml(recoverySessionEmail)} 设置新密码` : ''}</p>
                     <div class="form-group">
                         <label>新密码</label>
-                        <input type="password" id="recoveryNewPassword" placeholder="输入新密码（至少6位）">
+                        <input type="password" id="recoveryNewPassword" placeholder="输入新密码（至少6位）" autocomplete="new-password">
                     </div>
                     <div class="form-group">
                         <label>确认新密码</label>
-                        <input type="password" id="recoveryNewPassword2" placeholder="再次输入新密码">
+                        <input type="password" id="recoveryNewPassword2" placeholder="再次输入新密码" autocomplete="new-password">
                     </div>
                     <div class="modal-buttons">
-                        <button class="btn btn-outline" onclick="closeRecoveryPasswordModal()">稍后再说</button>
+                        <button class="btn btn-outline" onclick="closeRecoveryPasswordModal(true)">稍后再说</button>
                         <button class="btn btn-primary" onclick="finishPasswordRecovery()">保存新密码</button>
                     </div>
                 </div>
@@ -6081,8 +6182,13 @@ function renderBudgetCheckup() {
             document.body.appendChild(modal);
         }
 
-        function closeRecoveryPasswordModal() {
+        function closeRecoveryPasswordModal(userCancelled = false) {
             document.getElementById('recoveryPasswordModal')?.remove();
+            pendingPasswordRecovery = false;
+            try { history.replaceState(null, document.title, getPasswordResetRedirectUrl()); } catch {}
+            if (userCancelled) {
+                showToast('已取消修改，当前密码保持不变', 'info');
+            }
         }
 
         async function finishPasswordRecovery() {
@@ -6107,8 +6213,7 @@ function renderBudgetCheckup() {
                 }
 
                 if (sessData.session.user?.id) authUserId = sessData.session.user.id;
-                closeRecoveryPasswordModal();
-                history.replaceState(null, document.title, getPasswordResetRedirectUrl());
+                closeRecoveryPasswordModal(false);
                 showToast('新密码设置成功', 'success');
                 await afterAuthEnterProfilePicker();
             } catch (error) {
@@ -6130,7 +6235,7 @@ function renderBudgetCheckup() {
                     </div>
                     <div class="form-group">
                         <label>新密码</label>
-                        <input type="password" id="newPassword" placeholder="输入新密码（至少4位）">
+                        <input type="password" id="newPassword" placeholder="输入新密码（至少6位）">
                     </div>
                     <div class="form-group">
                         <label>确认新密码</label>
@@ -8705,22 +8810,80 @@ function renderBudgetCheckup() {
             localStorage.removeItem('finance_session');
             localStorage.removeItem('finance_passwords');
 
-            const isRecoveryUrl = window.location.hash.includes('type=recovery') || window.location.search.includes('type=recovery');
-            db.auth.onAuthStateChange((event, session) => {
-                if (event === 'PASSWORD_RECOVERY') {
-                    if (session?.user?.id) authUserId = session.user.id;
-                    setTimeout(showRecoveryPasswordModal, 0);
+            // 1) 优先展示邮件回调报错（如重置链接超过 1 小时过期、已被邮箱安全扫描提前消耗等）
+            if (INITIAL_AUTH_URL.hasError) {
+                const code = (INITIAL_AUTH_URL.errorCode || INITIAL_AUTH_URL.error || '').toLowerCase();
+                const desc = (INITIAL_AUTH_URL.errorDescription || '').toLowerCase();
+                const isExpired = code.includes('expired') || desc.includes('expired') || desc.includes('invalid');
+                const title = isExpired ? '⚠️ 重置密码链接已过期或已失效' : '⚠️ 邮箱验证链接无效';
+                const detail = isExpired
+                    ? '邮件重置链接通常 1 小时内有效且只能点击一次（部分邮箱安全扫描也可能提前触发失效）。请在下方输入你的登录邮箱，重新点击「忘记密码？发送重置邮件」，收到新邮件后尽快打开。'
+                    : `验证返回：${INITIAL_AUTH_URL.errorDescription || INITIAL_AUTH_URL.errorCode || INITIAL_AUTH_URL.error}。请在下方重新发送重置邮件。`;
+                showLoginAuthNotice(title, detail, 'error');
+                showToast(isExpired ? '重置链接已过期或失效，请重新发送重置邮件' : '验证链接无效，请重试', 'error');
+                try { history.replaceState(null, document.title, getPasswordResetRedirectUrl()); } catch {}
+                return;
+            }
+
+            // 2) 若邮件模板走 token_hash + type=recovery，主动校验并建立恢复会话
+            if (INITIAL_AUTH_URL.tokenHash && INITIAL_AUTH_URL.type === 'recovery' && db?.auth?.verifyOtp) {
+                try {
+                    const { data: otpData, error: otpErr } = await db.auth.verifyOtp({
+                        token_hash: INITIAL_AUTH_URL.tokenHash,
+                        type: 'recovery'
+                    });
+                    if (otpErr || !otpData?.session) {
+                        showLoginAuthNotice(
+                            '⚠️ 重置密码链接已过期或已失效',
+                            '该重置链接已失效或已被使用。请在下方输入登录邮箱，重新点击「忘记密码？发送重置邮件」。',
+                            'error'
+                        );
+                        showToast('重置链接已失效，请重新发送重置邮件', 'error');
+                        try { history.replaceState(null, document.title, getPasswordResetRedirectUrl()); } catch {}
+                        return;
+                    }
+                    pendingPasswordRecovery = true;
+                    authUserId = otpData.session.user?.id || authUserId;
+                    recoverySessionEmail = otpData.session.user?.email || recoverySessionEmail;
+                } catch (e) {
+                    showLoginAuthNotice('⚠️ 重置验证失败', (e && e.message) ? e.message : '请重新发送重置邮件。', 'error');
+                    return;
                 }
-            });
+            }
 
             try {
-                const { data: sessData, error: sessErr } = await db.auth.getSession();
+                let { data: sessData, error: sessErr } = await db.auth.getSession();
                 if (sessErr) throw sessErr;
-                const session = sessData?.session;
+                let session = sessData?.session;
+
+                // 3) 兜底：若 implicit recovery URL 带了 token 但自动解析尚未落盘，显式恢复会话
+                if (!session && INITIAL_AUTH_URL.isRecovery && INITIAL_AUTH_URL.accessToken && INITIAL_AUTH_URL.refreshToken && db?.auth?.setSession) {
+                    const { data: setData, error: setErr } = await db.auth.setSession({
+                        access_token: INITIAL_AUTH_URL.accessToken,
+                        refresh_token: INITIAL_AUTH_URL.refreshToken
+                    });
+                    if (!setErr && setData?.session) {
+                        session = setData.session;
+                        pendingPasswordRecovery = true;
+                    }
+                }
+
+                // 4) 若地址是恢复链接但最终没拿到有效恢复会话，明确提示失效，绝不静默丢回空白登录框
+                if (INITIAL_AUTH_URL.isRecovery && !session) {
+                    showLoginAuthNotice(
+                        '⚠️ 重置密码链接已过期或已失效',
+                        '未能建立密码恢复会话（链接可能已超过 1 小时有效期或被邮箱提前扫描）。请在下方输入登录邮箱，重新点击「忘记密码？发送重置邮件」。',
+                        'error'
+                    );
+                    showToast('重置链接已失效，请重新发送重置邮件', 'error');
+                    try { history.replaceState(null, document.title, getPasswordResetRedirectUrl()); } catch {}
+                    return;
+                }
 
                 if (session && session.user?.id) {
                     authUserId = session.user.id;
-                    if (isRecoveryUrl) {
+                    recoverySessionEmail = session.user.email || recoverySessionEmail;
+                    if (pendingPasswordRecovery || INITIAL_AUTH_URL.isRecovery) {
                         showRecoveryPasswordModal();
                         console.log('进入密码恢复模式:', session.user.email);
                         return;
@@ -8731,6 +8894,13 @@ function renderBudgetCheckup() {
                 // 没有 session 就停在登录页（默认状态）
             } catch (e) {
                 console.error('恢复会话失败:', e);
+                if (INITIAL_AUTH_URL.isRecovery) {
+                    showLoginAuthNotice(
+                        '⚠️ 重置密码链接校验失败',
+                        '请重新发送重置邮件，并在 1 小时内直接打开最新邮件里的链接。',
+                        'error'
+                    );
+                }
             }
         };
 
