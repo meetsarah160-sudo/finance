@@ -760,3 +760,28 @@ test('expired or invalid recovery link shows visible notice on login page instea
   assert.ok(h.replacedUrls.includes('https://example.github.io/finance/'));
   assert.equal(h.modals.has('recoveryPasswordModal'), false);
 });
+
+test('password visibility toggle switches input type and button state across login, change-password, and recovery modals', () => {
+  const h = authCallbackHarness({});
+  const input = { type: 'password' };
+  const attrs = {};
+  const btn = { textContent: '显示', setAttribute(k, v) { attrs[k] = v; } };
+  h.context.document.getElementById = (id) => (id === 'newPassword' ? input : null);
+  h.context.togglePasswordVisibility('newPassword', btn);
+  assert.equal(input.type, 'text');
+  assert.equal(btn.textContent, '隐藏');
+  assert.equal(attrs['aria-pressed'], 'true');
+  h.context.togglePasswordVisibility('newPassword', btn);
+  assert.equal(input.type, 'password');
+  assert.equal(btn.textContent, '显示');
+  assert.equal(attrs['aria-pressed'], 'false');
+
+  // Verify HTML markup in modals includes toggle buttons for all password inputs
+  const html = fs.readFileSync(__dirname + '/index.html', 'utf8');
+  assert.match(html, /togglePasswordVisibility\('loginPassword', this\)/);
+  assert.match(html, /togglePasswordVisibility\('oldPassword', this\)/);
+  assert.match(html, /togglePasswordVisibility\('newPassword', this\)/);
+  assert.match(html, /togglePasswordVisibility\('newPassword2', this\)/);
+  assert.match(html, /togglePasswordVisibility\('recoveryNewPassword', this\)/);
+  assert.match(html, /togglePasswordVisibility\('recoveryNewPassword2', this\)/);
+});

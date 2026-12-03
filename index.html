@@ -82,6 +82,52 @@
 
         .login-container input:focus { outline: none; border-color: var(--primary); }
 
+        .pwd-input-wrap {
+            position: relative;
+            width: 100%;
+        }
+        .login-container .pwd-input-wrap {
+            margin-bottom: 15px;
+        }
+        .pwd-input-wrap input {
+            width: 100%;
+            padding-right: 72px !important;
+            margin-bottom: 0 !important;
+        }
+        .pwd-toggle-btn {
+            position: absolute;
+            right: 10px;
+            top: 50%;
+            transform: translateY(-50%);
+            background: #f1f5f9;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            padding: 4px 10px;
+            font-size: 12px;
+            font-weight: 500;
+            color: #475569;
+            cursor: pointer;
+            line-height: 1.4;
+            transition: all 0.15s;
+        }
+        .pwd-toggle-btn:hover {
+            background: #e2e8f0;
+            color: #1e293b;
+        }
+        .pwd-toggle-btn[aria-pressed="true"] {
+            background: #eef2ff;
+            border-color: #c7d2fe;
+            color: #4f46e5;
+        }
+        .pwd-inline-msg {
+            display: none;
+            margin-top: 10px;
+            padding: 10px 12px;
+            border-radius: 8px;
+            font-size: 13px;
+            line-height: 1.5;
+        }
+
         .login-btn {
             width: 100%;
             padding: 15px;
@@ -2990,7 +3036,10 @@
         <p class="subtitle">云同步 · 多设备 · 数据分析</p>
         <div id="loginAuthNotice" class="hidden" style="margin-bottom: 16px; padding: 12px 14px; border-radius: 10px; font-size: 13px; line-height: 1.6; text-align: left;"></div>
         <input type="email" id="loginEmail" placeholder="邮箱" autocomplete="email">
-        <input type="password" id="loginPassword" placeholder="密码" autocomplete="current-password">
+        <div class="pwd-input-wrap">
+            <input type="password" id="loginPassword" placeholder="密码" autocomplete="current-password">
+            <button type="button" class="pwd-toggle-btn" onclick="togglePasswordVisibility('loginPassword', this)" aria-label="显示密码" aria-pressed="false">显示</button>
+        </div>
         <button class="login-btn" id="loginBtn" onclick="login()">🚀 登录</button>
         <button class="login-btn" style="margin-top: 10px; background: var(--gray-600);" onclick="requestPasswordReset()">忘记密码？发送重置邮件</button>
         <div class="tip">
@@ -6146,6 +6195,48 @@ function renderBudgetCheckup() {
             box.classList.add('hidden');
         }
 
+        function togglePasswordVisibility(inputId, btn) {
+            const input = document.getElementById(inputId);
+            if (!input) return;
+            const show = input.type === 'password';
+            input.type = show ? 'text' : 'password';
+            if (btn) {
+                btn.textContent = show ? '隐藏' : '显示';
+                btn.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+                btn.setAttribute('aria-pressed', show ? 'true' : 'false');
+            }
+        }
+
+        function formatPasswordError(err) {
+            const msg = String(err?.message || err || '');
+            const lower = msg.toLowerCase();
+            if (lower.includes('different from the old password') || lower.includes('same_password')) {
+                return '新密码和当前密码一样，无需重复修改（如果想换别的密码，请换一个不同的）。';
+            }
+            if (lower.includes('at least 6') || lower.includes('weak')) {
+                return '新密码至少需要 6 位，建议使用字母加数字组合。';
+            }
+            return msg || '未知错误，请稍后重试';
+        }
+
+        function setPwdInlineMsg(elId, text, tone = 'error') {
+            const el = document.getElementById(elId);
+            if (!el) return;
+            if (!text) {
+                el.style.display = 'none';
+                el.textContent = '';
+                return;
+            }
+            const styles = tone === 'success'
+                ? { bg: '#f0fdf4', border: '#bbf7d0', color: '#166534' }
+                : { bg: '#fff5f5', border: '#feb2b2', color: '#9b2c2c' };
+            el.style.background = styles.bg;
+            el.style.border = `1px solid ${styles.border}`;
+            el.style.color = styles.color;
+            el.textContent = text;
+            el.style.display = 'block';
+        }
+
         function showRecoveryPasswordModal() {
             clearLoginAuthNotice();
             const existing = document.getElementById('recoveryPasswordModal');
@@ -6167,15 +6258,22 @@ function renderBudgetCheckup() {
                     <p id="recoveryAccountHint" style="font-size: 13px; color: var(--gray-600); margin: -6px 0 14px; ${recoverySessionEmail ? '' : 'display:none;'}">${recoverySessionEmail ? `正在为 ${escapeHtml(recoverySessionEmail)} 设置新密码` : ''}</p>
                     <div class="form-group">
                         <label>新密码</label>
-                        <input type="password" id="recoveryNewPassword" placeholder="输入新密码（至少6位）" autocomplete="new-password">
+                        <div class="pwd-input-wrap">
+                            <input type="password" id="recoveryNewPassword" placeholder="输入新密码（至少6位）" autocomplete="new-password">
+                            <button type="button" class="pwd-toggle-btn" onclick="togglePasswordVisibility('recoveryNewPassword', this)" aria-label="显示密码" aria-pressed="false">显示</button>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>确认新密码</label>
-                        <input type="password" id="recoveryNewPassword2" placeholder="再次输入新密码" autocomplete="new-password">
+                        <div class="pwd-input-wrap">
+                            <input type="password" id="recoveryNewPassword2" placeholder="再次输入新密码" autocomplete="new-password">
+                            <button type="button" class="pwd-toggle-btn" onclick="togglePasswordVisibility('recoveryNewPassword2', this)" aria-label="显示密码" aria-pressed="false">显示</button>
+                        </div>
                     </div>
+                    <div id="recoveryPwdMsg" class="pwd-inline-msg"></div>
                     <div class="modal-buttons">
-                        <button class="btn btn-outline" onclick="closeRecoveryPasswordModal(true)">稍后再说</button>
-                        <button class="btn btn-primary" onclick="finishPasswordRecovery()">保存新密码</button>
+                        <button type="button" class="btn btn-outline" onclick="closeRecoveryPasswordModal(true)">稍后再说</button>
+                        <button type="button" class="btn btn-primary" id="recoverySaveBtn" onclick="finishPasswordRecovery()">保存新密码</button>
                     </div>
                 </div>
             `;
@@ -6194,31 +6292,49 @@ function renderBudgetCheckup() {
         async function finishPasswordRecovery() {
             const newPwd = document.getElementById('recoveryNewPassword').value;
             const newPwd2 = document.getElementById('recoveryNewPassword2').value;
+            const saveBtn = document.getElementById('recoverySaveBtn');
+            setPwdInlineMsg('recoveryPwdMsg', '');
 
-            if (newPwd.length < 6) { showToast('新密码至少 6 位（Supabase 要求）', 'error'); return; }
-            if (newPwd !== newPwd2) { showToast('两次新密码不一致', 'error'); return; }
+            if (newPwd.length < 6) {
+                setPwdInlineMsg('recoveryPwdMsg', '新密码至少 6 位（Supabase 要求）');
+                showToast('新密码至少 6 位（Supabase 要求）', 'error');
+                return;
+            }
+            if (newPwd !== newPwd2) {
+                setPwdInlineMsg('recoveryPwdMsg', '两次输入的新密码不一致，可以点输入框右侧「显示」核对一下');
+                showToast('两次新密码不一致', 'error');
+                return;
+            }
 
+            if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '保存中...'; }
             try {
                 const { data: sessData, error: sessErr } = await db.auth.getSession();
                 if (sessErr) throw sessErr;
                 if (!sessData?.session) {
+                    setPwdInlineMsg('recoveryPwdMsg', '重置链接已失效，请重新发送重置邮件');
                     showToast('重置链接已失效，请重新发送重置邮件', 'error');
                     return;
                 }
 
                 const { error: updErr } = await db.auth.updateUser({ password: newPwd });
                 if (updErr) {
-                    showToast('设置失败：' + updErr.message, 'error');
+                    const msg = formatPasswordError(updErr);
+                    setPwdInlineMsg('recoveryPwdMsg', '设置失败：' + msg);
+                    showToast('设置失败：' + msg, 'error');
                     return;
                 }
 
                 if (sessData.session.user?.id) authUserId = sessData.session.user.id;
                 closeRecoveryPasswordModal(false);
-                showToast('新密码设置成功', 'success');
+                showToast('✅ 新密码设置成功，已自动生效！', 'success');
                 await afterAuthEnterProfilePicker();
             } catch (error) {
                 console.error('设置新密码失败:', error);
-                showToast('设置失败：' + (error.message || ''), 'error');
+                const msg = formatPasswordError(error);
+                setPwdInlineMsg('recoveryPwdMsg', '设置失败：' + msg);
+                showToast('设置失败：' + msg, 'error');
+            } finally {
+                if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '保存新密码'; }
             }
         }
 
@@ -6231,20 +6347,30 @@ function renderBudgetCheckup() {
                     <h3>🔒 修改密码</h3>
                     <div class="form-group">
                         <label>当前密码</label>
-                        <input type="password" id="oldPassword" placeholder="输入当前密码">
+                        <div class="pwd-input-wrap">
+                            <input type="password" id="oldPassword" placeholder="输入当前密码" autocomplete="current-password">
+                            <button type="button" class="pwd-toggle-btn" onclick="togglePasswordVisibility('oldPassword', this)" aria-label="显示密码" aria-pressed="false">显示</button>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>新密码</label>
-                        <input type="password" id="newPassword" placeholder="输入新密码（至少6位）">
+                        <div class="pwd-input-wrap">
+                            <input type="password" id="newPassword" placeholder="输入新密码（至少6位）" autocomplete="new-password">
+                            <button type="button" class="pwd-toggle-btn" onclick="togglePasswordVisibility('newPassword', this)" aria-label="显示密码" aria-pressed="false">显示</button>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>确认新密码</label>
-                        <input type="password" id="newPassword2" placeholder="再次输入新密码">
+                        <div class="pwd-input-wrap">
+                            <input type="password" id="newPassword2" placeholder="再次输入新密码" autocomplete="new-password">
+                            <button type="button" class="pwd-toggle-btn" onclick="togglePasswordVisibility('newPassword2', this)" aria-label="显示密码" aria-pressed="false">显示</button>
+                        </div>
                     </div>
-                    <button class="btn btn-outline" style="width: 100%; margin-top: 8px;" onclick="requestPasswordResetForCurrentUser()">忘记当前密码？通过邮箱重置</button>
+                    <div id="changePwdMsg" class="pwd-inline-msg"></div>
+                    <button type="button" class="btn btn-outline" style="width: 100%; margin-top: 10px;" onclick="requestPasswordResetForCurrentUser()">忘记当前密码？通过邮箱重置</button>
                     <div class="modal-buttons">
-                        <button class="btn btn-outline" onclick="closePasswordModal()">取消</button>
-                        <button class="btn btn-primary" onclick="changePassword()">确认修改</button>
+                        <button type="button" class="btn btn-outline" onclick="closePasswordModal()">取消</button>
+                        <button type="button" class="btn btn-primary" id="changePwdSaveBtn" onclick="changePassword()">确认修改</button>
                     </div>
                 </div>
             `;
@@ -6260,11 +6386,26 @@ function renderBudgetCheckup() {
             const oldPwd = document.getElementById('oldPassword').value;
             const newPwd = document.getElementById('newPassword').value;
             const newPwd2 = document.getElementById('newPassword2').value;
+            const saveBtn = document.getElementById('changePwdSaveBtn');
+            setPwdInlineMsg('changePwdMsg', '');
 
-            if (!oldPwd) { showToast('请输入当前密码', 'error'); return; }
-            if (newPwd.length < 6) { showToast('新密码至少 6 位（Supabase 要求）', 'error'); return; }
-            if (newPwd !== newPwd2) { showToast('两次新密码不一致', 'error'); return; }
+            if (!oldPwd) {
+                setPwdInlineMsg('changePwdMsg', '请输入当前密码');
+                showToast('请输入当前密码', 'error');
+                return;
+            }
+            if (newPwd.length < 6) {
+                setPwdInlineMsg('changePwdMsg', '新密码至少 6 位（Supabase 要求）');
+                showToast('新密码至少 6 位（Supabase 要求）', 'error');
+                return;
+            }
+            if (newPwd !== newPwd2) {
+                setPwdInlineMsg('changePwdMsg', '两次输入的新密码不一致，可以点右侧「显示」核对一下');
+                showToast('两次新密码不一致', 'error');
+                return;
+            }
 
+            if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '修改中...'; }
             try {
                 // 用旧密码重新签一次，验证身份
                 const { data: sessData } = await db.auth.getSession();
@@ -6272,17 +6413,30 @@ function renderBudgetCheckup() {
                 if (!email) { showToast('未登录', 'error'); return; }
 
                 const { error: signErr } = await db.auth.signInWithPassword({ email, password: oldPwd });
-                if (signErr) { showToast('当前密码错误', 'error'); return; }
+                if (signErr) {
+                    setPwdInlineMsg('changePwdMsg', '当前密码不对，如忘记旧密码可点下方「通过邮箱重置」');
+                    showToast('当前密码错误', 'error');
+                    return;
+                }
 
                 // 改密码
                 const { error: updErr } = await db.auth.updateUser({ password: newPwd });
-                if (updErr) { showToast('修改失败：' + updErr.message, 'error'); return; }
+                if (updErr) {
+                    const msg = formatPasswordError(updErr);
+                    setPwdInlineMsg('changePwdMsg', '修改失败：' + msg);
+                    showToast('修改失败：' + msg, 'error');
+                    return;
+                }
 
                 closePasswordModal();
-                showToast('密码修改成功', 'success');
+                showToast('✅ 密码修改成功，下次登录请使用新密码', 'success');
             } catch (error) {
                 console.error('修改密码失败:', error);
-                showToast('修改失败：' + (error.message || ''), 'error');
+                const msg = formatPasswordError(error);
+                setPwdInlineMsg('changePwdMsg', '修改失败：' + msg);
+                showToast('修改失败：' + msg, 'error');
+            } finally {
+                if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '确认修改'; }
             }
         }
 
@@ -6302,7 +6456,10 @@ function renderBudgetCheckup() {
                     </p>
                     <div class="form-group">
                         <label>输入登录密码确认</label>
-                        <input type="password" id="deleteConfirmPassword" placeholder="登录密码">
+                        <div class="pwd-input-wrap">
+                            <input type="password" id="deleteConfirmPassword" placeholder="登录密码" autocomplete="current-password">
+                            <button type="button" class="pwd-toggle-btn" onclick="togglePasswordVisibility('deleteConfirmPassword', this)" aria-label="显示密码" aria-pressed="false">显示</button>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label>输入 "DELETE" 确认</label>
