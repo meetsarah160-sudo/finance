@@ -44,10 +44,17 @@
 
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            font-size: 14px;
             background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
             min-height: 100vh;
             padding: 10px;
         }
+        input, select, button, textarea { font-family: inherit; font-size: 14px; }
+        h1 { font-size: 28px; }
+        h2 { font-size: 20px; }
+        h3 { font-size: 15px; }
+        h4 { font-size: 14px; }
+        small, code, pre { font-size: 12px; }
 
         .container { max-width: 1200px; margin: 0 auto; }
 
@@ -69,7 +76,7 @@
             padding: 15px;
             border: 2px solid var(--gray-300);
             border-radius: 10px;
-            font-size: 16px;
+            font-size: 14px;
             margin-bottom: 15px;
         }
 
@@ -82,7 +89,7 @@
             color: white;
             border: none;
             border-radius: 10px;
-            font-size: 18px;
+            font-size: 15px;
             font-weight: 600;
             cursor: pointer;
         }
@@ -215,7 +222,7 @@
             border: none;
             background: transparent;
             border-radius: 8px;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 500;
             color: var(--gray-600);
             cursor: pointer;
@@ -273,7 +280,7 @@
         }
 
         .kpi-card .kpi-value {
-            font-size: 24px;
+            font-size: 20px;
             font-weight: 700;
             color: var(--gray-800);
         }
@@ -319,7 +326,7 @@
         }
 
         .dashboard-networth .nw-value {
-            font-size: 42px;
+            font-size: 28px;
             font-weight: 800;
             margin-bottom: 15px;
         }
@@ -331,7 +338,7 @@
         .dashboard-networth .nw-progress-label {
             display: flex;
             justify-content: space-between;
-            font-size: 13px;
+            font-size: 14px;
             margin-bottom: 8px;
             opacity: 0.9;
         }
@@ -441,7 +448,7 @@
         }
 
         .vital-sign-icon {
-            font-size: 24px;
+            font-size: 20px;
             margin-bottom: 8px;
         }
 
@@ -457,14 +464,14 @@
         .vital-sign-item.status-red .vital-sign-value { color: var(--red-600); }
 
         .vital-sign-label {
-            font-size: 11px;
+            font-size: 12px;
             color: var(--gray-600);
             font-weight: 500;
             margin-bottom: 4px;
         }
 
         .vital-sign-status {
-            font-size: 10px;
+            font-size: 12px;
             padding: 2px 8px;
             border-radius: 10px;
             display: inline-block;
@@ -487,7 +494,7 @@
         }
 
         .vital-sign-hint {
-            font-size: 9px;
+            font-size: 12px;
             color: var(--gray-500);
             margin-top: 6px;
             line-height: 1.3;
@@ -527,7 +534,7 @@
         .checkin-dot.unchecked { background: var(--gray-200); }
         .checkin-dot.today { border: 1.5px solid var(--primary); }
         .checkin-bar-text {
-            font-size: 13px;
+            font-size: 14px;
             color: var(--gray-600);
         }
         .checkin-bar-text span {
@@ -569,7 +576,7 @@
         }
         .checkin-modal-title {
             font-weight: 600;
-            font-size: 16px;
+            font-size: 15px;
             color: var(--gray-700);
         }
         .checkin-modal-close {
@@ -585,7 +592,7 @@
             gap: 4px;
         }
         .checkin-day-header {
-            font-size: 10px;
+            font-size: 12px;
             color: var(--gray-400);
             text-align: center;
             padding: 4px 0;
@@ -597,7 +604,7 @@
             align-items: center;
             justify-content: center;
             border-radius: 6px;
-            font-size: 11px;
+            font-size: 12px;
             position: relative;
         }
         .checkin-day.empty { background: transparent; }
@@ -609,7 +616,7 @@
         }
         .checkin-day.unchecked { background: var(--gray-100); color: var(--gray-600); }
         .checkin-day.today { border: 2px solid var(--primary); }
-        .checkin-day .check-mark { font-size: 8px; }
+        .checkin-day .check-mark { font-size: 12px; line-height: 1; position: absolute; top: 1px; right: 2px; }
 
         .dashboard-quick-actions {
             display: grid;
@@ -649,7 +656,7 @@
         }
 
         .quick-action-btn span:last-child {
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 500;
             color: var(--gray-700);
         }
@@ -666,7 +673,7 @@
         }
 
         .view-all-link {
-            font-size: 13px;
+            font-size: 14px;
             color: var(--primary);
             text-decoration: none;
         }
@@ -693,7 +700,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 18px;
+            font-size: 15px;
             margin-right: 12px;
         }
 
@@ -735,7 +742,7 @@
         .progress-item .progress-label {
             display: flex;
             justify-content: space-between;
-            font-size: 13px;
+            font-size: 14px;
             margin-bottom: 6px;
         }
 
@@ -767,7 +774,7 @@
         .progress-fill.purple { background: linear-gradient(90deg, #9f7aea, #805ad5); }
 
         .page-title {
-            font-size: 18px;
+            font-size: 15px;
             color: var(--gray-800);
             margin-bottom: 15px;
             padding-bottom: 10px;
@@ -797,7 +804,7 @@
             padding: 12px 15px;
             border: 2px solid var(--gray-300);
             border-radius: 10px;
-            font-size: 16px;
+            font-size: 15px;
         }
 
         .quick-input input:focus { outline: none; border-color: var(--primary); }
@@ -827,7 +834,7 @@
             padding: 10px 12px;
             border: 2px solid var(--gray-300);
             border-radius: 8px;
-            font-size: 16px;
+            font-size: 14px;
         }
 
         .form-group input:focus, .form-group select:focus {
@@ -852,7 +859,7 @@
 
         .category-section-title::after {
             content: '▼';
-            font-size: 10px;
+            font-size: 12px;
             transition: transform 0.2s;
         }
 
@@ -903,7 +910,7 @@
 
         .summary-card h3 { font-size: 12px; color: var(--gray-600); margin-bottom: 8px; }
         .summary-card .amount { font-size: 20px; font-weight: 700; color: var(--gray-800); }
-        .summary-card .sub { font-size: 11px; color: var(--gray-600); margin-top: 5px; }
+        .summary-card .sub { font-size: 12px; color: var(--gray-600); margin-top: 5px; }
 
         .summary-card.success { background: var(--green-100); }
         .summary-card.success .amount { color: var(--success); }
@@ -1001,7 +1008,7 @@
         .record-item .date { font-size: 12px; color: var(--gray-600); }
         .record-item .desc { font-weight: 500; margin: 3px 0; }
         .record-item .cat { font-size: 12px; color: var(--gray-600); }
-        .record-item .amount { font-size: 18px; font-weight: 700; color: var(--danger); margin-right: 10px; }
+        .record-item .amount { font-size: 15px; font-weight: 700; color: var(--danger); margin-right: 10px; }
 
         .record-actions { display: flex; gap: 5px; }
 
@@ -1173,7 +1180,7 @@
         }
 
         .chart-card h3 {
-            font-size: 16px;
+            font-size: 15px;
             margin-bottom: 15px;
             color: var(--gray-800);
         }
@@ -1230,7 +1237,7 @@
             color: white;
             border: none;
             border-radius: 20px;
-            font-size: 13px;
+            font-size: 14px;
             cursor: pointer;
             transition: all 0.2s;
         }
@@ -1282,7 +1289,7 @@
         }
 
         .compare-card .value {
-            font-size: 24px;
+            font-size: 20px;
             font-weight: 700;
         }
 
@@ -1349,12 +1356,12 @@
         }
 
         .month-card .month-amount {
-            font-size: 16px;
+            font-size: 15px;
             font-weight: 700;
         }
 
         .month-card .month-count {
-            font-size: 11px;
+            font-size: 12px;
             opacity: 0.7;
             margin-top: 3px;
         }
@@ -1369,7 +1376,7 @@
 
         .year-summary h3 {
             margin-bottom: 15px;
-            font-size: 18px;
+            font-size: 15px;
         }
 
         .year-summary-grid {
@@ -1388,7 +1395,7 @@
         }
 
         .year-summary-item .value {
-            font-size: 22px;
+            font-size: 20px;
             font-weight: 700;
             margin-top: 5px;
         }
@@ -1489,8 +1496,8 @@
             border-top-width: 3px;
         }
         .kpi-card__label { font-size: 12px; color: var(--gray-600); margin-bottom: 4px; }
-        .kpi-card__value { font-size: 18px; font-weight: 500; color: var(--gray-800); }
-        .kpi-card__hint  { font-size: 11px; color: var(--gray-500); margin-top: 3px; }
+        .kpi-card__value { font-size: 15px; font-weight: 500; color: var(--gray-800); }
+        .kpi-card__hint  { font-size: 12px; color: var(--gray-500); margin-top: 3px; }
         @media (max-width: 480px) {
             .kpi-grid { grid-template-columns: repeat(2, 1fr); }
         }
@@ -1561,7 +1568,7 @@
         }
         .milestone-labels span {
             position: absolute;
-            font-size: 11px;
+            font-size: 12px;
             color: var(--gray-500);
             transform: translateX(-50%);
             white-space: nowrap;
@@ -1571,11 +1578,11 @@
         /* STEP 5 · 环形图 */
         .alloc-chart-wrap {
             position: relative;
-            width: 160px;
-            height: 160px;
-            margin: 0 auto 12px;
+            width: 210px;
+            height: 210px;
+            margin: 4px auto 12px;
         }
-        .alloc-chart-wrap canvas { width: 160px !important; height: 160px !important; }
+        .alloc-chart-wrap canvas { width: 210px !important; height: 210px !important; }
         .alloc-chart-center {
             position: absolute;
             top: 50%; left: 50%;
@@ -1583,8 +1590,8 @@
             text-align: center;
             pointer-events: none;
         }
-        .alloc-chart-center__label { font-size: 11px; color: var(--gray-500); }
-        .alloc-chart-center__value { font-size: 13px; font-weight: 500; color: var(--gray-800); margin-top: 2px; }
+        .alloc-chart-center__label { font-size: 12px; color: var(--gray-500); }
+        .alloc-chart-center__value { font-size: 14px; font-weight: 500; color: var(--gray-800); margin-top: 2px; }
 
         /* STEP 6 · 趋势图 + range tabs */
         .trend-card__header {
@@ -1645,7 +1652,7 @@
             flex-shrink: 0;
         }
         .detail-group__subtotal {
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 500;
             color: var(--gray-800);
         }
@@ -1661,10 +1668,10 @@
             transition: background 0.15s;
         }
         .detail-item:hover { background: var(--gray-200); }
-        .detail-item__name { font-size: 13px; color: var(--gray-800); font-weight: 500; }
-        .detail-item__sub  { font-size: 11px; color: var(--gray-500); margin-top: 1px; }
-        .detail-item__value { font-size: 13px; font-weight: 500; color: var(--gray-800); text-align: right; }
-        .detail-item__pct  { font-size: 11px; color: var(--gray-500); text-align: right; margin-top: 1px; }
+        .detail-item__name { font-size: 14px; color: var(--gray-800); font-weight: 500; }
+        .detail-item__sub  { font-size: 12px; color: var(--gray-500); margin-top: 1px; }
+        .detail-item__value { font-size: 14px; font-weight: 500; color: var(--gray-800); text-align: right; }
+        .detail-item__pct  { font-size: 12px; color: var(--gray-500); text-align: right; margin-top: 1px; }
 
         /* STEP 8 · 快照弹窗优化 */
         .snapshot-group-header {
@@ -1674,7 +1681,7 @@
             padding: 8px 10px;
             border-radius: var(--r-md);
             margin: 12px 0 6px;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 500;
         }
         .snapshot-input-row {
@@ -1686,13 +1693,13 @@
             background: var(--gray-100);
             margin-bottom: 4px;
         }
-        .snapshot-input-row label { flex: 1; font-size: 13px; color: var(--gray-700); }
+        .snapshot-input-row label { flex: 1; font-size: 14px; color: var(--gray-700); }
         .snapshot-input-row input {
             width: 130px;
             padding: 6px 10px;
             border: 1px solid var(--gray-300);
             border-radius: var(--r-md);
-            font-size: 13px;
+            font-size: 14px;
             text-align: right;
             color: var(--gray-800);
         }
@@ -1732,7 +1739,7 @@
             margin-bottom: 5px;
         }
         .metric__name { font-size: 12px; color: var(--gray-600); }
-        .metric__value { font-size: 13px; font-weight: 500; color: var(--gray-800); }
+        .metric__value { font-size: 14px; font-weight: 500; color: var(--gray-800); }
         .metric__bar {
             height: 4px;
             background: var(--gray-200);
@@ -1744,7 +1751,7 @@
             border-radius: 2px;
             transition: width 0.5s ease;
         }
-        .metric__hint { font-size: 11px; color: var(--gray-500); margin-top: 3px; }
+        .metric__hint { font-size: 12px; color: var(--gray-500); margin-top: 3px; }
 
         /* STEP 1 · Hero */
         .asset-hero {
@@ -1771,7 +1778,7 @@
             flex-wrap: wrap;
         }
         .asset-hero__value {
-            font-size: 32px;
+            font-size: 28px;
             font-weight: 500;
             letter-spacing: -0.5px;
             color: var(--gray-800);
@@ -1782,7 +1789,7 @@
             flex-shrink: 0;
         }
         .asset-hero__actions .btn {
-            font-size: 13px;
+            font-size: 14px;
             padding: 7px 14px;
             border-radius: var(--r-md);
             font-weight: 500;
@@ -1800,7 +1807,7 @@
         }
         .asset-hero__actions .btn-primary-hero:hover { background: var(--gray-700); }
         .delta {
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 500;
             padding: 3px 8px;
             border-radius: var(--r-md);
@@ -1835,7 +1842,7 @@
         }
 
         .stat-card .stat-label {
-            font-size: 11px;
+            font-size: 12px;
             color: var(--gray-500);
             margin-bottom: 6px;
             font-weight: 600;
@@ -1844,7 +1851,7 @@
         }
 
         .stat-card .stat-value {
-            font-size: 18px;
+            font-size: 15px;
             font-weight: 800;
             color: var(--gray-800);
             margin-bottom: 2px;
@@ -1882,7 +1889,7 @@
 
         .card-header-flex h3 {
             margin: 0;
-            font-size: 16px;
+            font-size: 15px;
             color: var(--gray-800);
         }
 
@@ -2014,7 +2021,7 @@
         }
 
         .yearly-row .year-amount {
-            font-size: 18px;
+            font-size: 15px;
             font-weight: 800;
         }
 
@@ -2041,7 +2048,7 @@
             display: flex;
             align-items: center;
             gap: 8px;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 500;
             color: var(--gray-700);
             padding: 4px 0;
@@ -2088,7 +2095,7 @@
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 22px;
+            font-size: 20px;
             color: white;
             box-shadow: 0 4px 12px rgba(0,0,0,0.15);
         }
@@ -2115,7 +2122,7 @@
         }
 
         .asset-row-right .asset-value {
-            font-size: 18px;
+            font-size: 15px;
             font-weight: 800;
             color: var(--primary);
         }
@@ -2144,7 +2151,7 @@
             padding: 14px 16px;
             border: 2px solid var(--gray-200);
             border-radius: 12px;
-            font-size: 16px;
+            font-size: 15px;
             transition: all 0.2s;
             background: var(--gray-50);
         }
@@ -2241,7 +2248,7 @@
             width: 100%;
             min-width: 700px;
             border-collapse: collapse;
-            font-size: 13px;
+            font-size: 14px;
         }
 
         .income-table th {
@@ -2307,7 +2314,7 @@
             right: 2px;
             top: 50%;
             transform: translateY(-50%);
-            font-size: 10px;
+            font-size: 12px;
             opacity: 0;
             transition: opacity 0.2s;
         }
@@ -2332,7 +2339,7 @@
             right: 2px;
             top: 50%;
             transform: translateY(-50%);
-            font-size: 10px;
+            font-size: 12px;
             opacity: 0;
             transition: opacity 0.2s;
         }
@@ -2514,7 +2521,7 @@
         }
 
         .income-detail-right .income-amount {
-            font-size: 18px;
+            font-size: 15px;
             font-weight: 800;
             color: var(--success);
         }
@@ -2575,7 +2582,7 @@
 
         .form-group label {
             display: block;
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 600;
             color: var(--gray-600);
             margin-bottom: 6px;
@@ -2640,7 +2647,7 @@
         }
 
         .goal-header h4 {
-            font-size: 16px;
+            font-size: 15px;
         }
 
         .goal-progress {
@@ -2660,7 +2667,7 @@
             align-items: center;
             justify-content: flex-end;
             padding-right: 8px;
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 600;
             color: white;
         }
@@ -2668,7 +2675,7 @@
         .goal-stats {
             display: flex;
             justify-content: space-between;
-            font-size: 13px;
+            font-size: 14px;
             color: var(--gray-600);
         }
 
@@ -2709,7 +2716,7 @@
             background: var(--gray-100);
             border-radius: 8px;
             cursor: pointer;
-            font-size: 16px;
+            font-size: 14px;
         }
 
         .calendar-nav button:hover {
@@ -2717,7 +2724,7 @@
         }
 
         .calendar-nav span {
-            font-size: 18px;
+            font-size: 15px;
             font-weight: 600;
             min-width: 120px;
             text-align: center;
@@ -2793,11 +2800,11 @@
             position: absolute;
             top: 2px;
             right: 2px;
-            font-size: 10px;
+            font-size: 12px;
         }
 
         .calendar-day .day-num {
-            font-size: 13px;
+            font-size: 14px;
             font-weight: 700;
             color: var(--gray-800);
         }
@@ -2824,10 +2831,14 @@
         }
 
         .calendar-day .day-amount {
-            font-size: 9px;
+            font-size: 12px;
             font-weight: 700;
             text-align: center;
             margin-top: 2px;
+            max-width: 100%;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
         }
 
         .calendar-day .day-amount.expense { color: #dc2626; }
@@ -2847,7 +2858,7 @@
             display: flex;
             align-items: center;
             gap: 4px;
-            font-size: 11px;
+            font-size: 12px;
             color: var(--gray-600);
         }
 
@@ -2874,12 +2885,12 @@
         }
 
         .calendar-summary-item .label {
-            font-size: 11px;
+            font-size: 12px;
             opacity: 0.9;
         }
 
         .calendar-summary-item .value {
-            font-size: 18px;
+            font-size: 15px;
             font-weight: 700;
         }
 
@@ -2953,23 +2964,24 @@
         .score-circle .label { font-size: 12px; opacity: 0.9; }
         .scope-panel { margin: 0 0 22px; }
         .scope-heading { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
-        .scope-heading h3 { font-size:18px; }
+        .scope-heading h3 { font-size:15px; }
         .scope-heading select, .scope-filters select { padding:8px; border:1px solid var(--gray-300); border-radius:8px; background:white; color:var(--gray-800); }
         .scope-budget-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; }
         .scope-budget-card { background:var(--gray-100); padding:18px; border-radius:14px; min-width:0; }
         .scope-budget-card h4 { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-bottom:12px; }
         .scope-spent, .scope-balance { margin:10px 0; }
-        .scope-spent strong { display:block; font-size:24px; font-variant-numeric:tabular-nums; }
+        .scope-spent strong { display:block; font-size:20px; font-variant-numeric:tabular-nums; }
         .scope-over { color:var(--danger); }
         .scope-meter { height:8px; border-radius:4px; background:var(--gray-300); overflow:hidden; }
         .scope-meter > div { height:100%; background:var(--primary); }
-        .scope-note { font-size:13px; line-height:1.6; color:var(--gray-600); margin:8px 0; }
+        .scope-note { font-size:14px; line-height:1.6; color:var(--gray-600); margin:8px 0; }
         .scope-total { font-weight:600; margin-top:14px; }
         .scope-filters { display:flex; gap:10px; flex-wrap:wrap; margin:10px 0; }
         .scope-setting-label { grid-column:2 / -1; color:var(--gray-600); font-size:12px; }
         @media(max-width:600px) { .scope-budget-grid { grid-template-columns:1fr; } }
     </style>
-<link rel="stylesheet" href="review.css?v=20261012.4">
+<link rel="stylesheet" href="review.css?v=20261203">
+<link rel="stylesheet" href="upgrade.css?v=20261203">
 </head>
 <body>
     <!-- 登录页面 -->
@@ -3012,11 +3024,16 @@
                 <span class="sync-status synced" id="syncStatus">✓ 已同步</span>
             </div>
             <div class="header-buttons">
-                <button class="btn btn-outline btn-sm" onclick="exportData()">📤 导出</button>
-                <button class="btn btn-outline btn-sm" onclick="importData()">📥 导入</button>
-                <button class="btn btn-outline btn-sm" onclick="showAutoBackups()">📋 本机快照</button>
-                <button class="btn btn-outline btn-sm" onclick="exportCloudBackup()">☁️ 云端备份下载</button>
-                <button class="btn btn-outline btn-sm" onclick="showCloudHistory()">🕘 修改与备份</button>
+                <div class="header-menu-wrap">
+                    <button class="btn btn-outline btn-sm" onclick="toggleHeaderDataMenu(event)">📦 数据与备份 ▾</button>
+                    <div id="headerDataDropdown" class="header-dropdown">
+                        <button onclick="exportCloudBackup()">☁️ 云端备份下载</button>
+                        <button onclick="showCloudHistory()">🕘 修改与备份记录</button>
+                        <button onclick="showAutoBackups()">📋 本机自动快照</button>
+                        <button onclick="exportData()">📤 导出本机 JSON</button>
+                        <button onclick="importData()">📥 导入 JSON 数据</button>
+                    </div>
+                </div>
                 <button class="btn btn-outline btn-sm" onclick="syncData()">🔄 同步</button>
                 <button class="btn btn-danger btn-sm" onclick="logout()">退出</button>
             </div>
@@ -3035,81 +3052,82 @@
         <div class="main-content">
             <!-- ==================== 📊 总览页面 (Dashboard) ==================== -->
             <div id="page-dashboard" class="page active">
-                <h2 class="page-title">📊 财务总览</h2>
-                <div id="dashboardScopeBudget" class="scope-panel"></div>
+                <div class="upg-dash-head">
+                    <h2 class="page-title" style="margin-bottom:0;border-bottom:none;padding-bottom:0;">📊 财务总览</h2>
+                </div>
 
-                <!-- 关键指标卡片 -->
+                <!-- 首屏核心双卡区：左紫蓝资产+缓冲垫+快速记账入口，右白卡月度控费驾驶舱 -->
+                <div class="upg-hero-grid" id="upgHeroGrid">
+                    <!-- 左卡：资产净值 + 防割肉缓冲垫 + 账本状态 + 快速记账直达 -->
+                    <div class="dashboard-networth upg-hero-left" id="dashboardNetworth">
+                        <div>
+                            <div class="nw-label">💎 总净资产</div>
+                            <div class="nw-value" id="dashboardNetworthValue">¥0</div>
+                            <div class="nw-progress">
+                                <div class="nw-progress-label">
+                                    <span>🎯 百万目标进度</span>
+                                    <span id="dashboardGoalPercent">0%</span>
+                                </div>
+                                <div class="nw-progress-bar">
+                                    <div class="nw-progress-fill" id="dashboardGoalFill" style="width: 0%;"></div>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="upgHeroAssetMix" class="upg-hero-mix"></div>
+                        <div id="upgHeroBufferBar" class="upg-hero-buffer"></div>
+                        <div id="dailyReminder" class="upg-hero-reminder">
+                            <div id="dailyReminderContent"></div>
+                        </div>
+                        <div class="upg-hero-actions">
+                            <button type="button" class="upg-hero-btn is-primary" onclick="switchPage('record', event)">📝 快速记账</button>
+                            <button type="button" class="upg-hero-btn" onclick="showUpdateAssets()">💰 更新资产</button>
+                            <button type="button" class="upg-hero-btn" onclick="switchPage('analysis', event)">📋 本月复盘</button>
+                            <button type="button" class="upg-hero-btn" onclick="switchPage('wealth', event)">📅 现金流/财富</button>
+                        </div>
+                        <div id="upgHeroQuickChips" class="upg-hero-chips"></div>
+                    </div>
+
+                    <!-- 右卡：月度控费驾驶舱（内部垂直堆叠，不嵌套双列） -->
+                    <div id="upgOverviewCockpit" class="upg-cockpit-wrap"></div>
+                </div>
+
+                <!-- 紧凑双联归属胶囊条 -->
+                <div id="dashboardScopeBudget" class="scope-panel upg-scope-compact"></div>
+
+                <!-- 次行 4 格精简 KPI（数值 20px；第4格动态替换为最近核验月可控+创业双算） -->
                 <div class="dashboard-kpi-grid" id="dashboardKPI"></div>
 
-                <!-- 💡 每日提醒 -->
-                <div id="dailyReminder" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 16px; padding: 20px; margin-bottom: 15px; color: white; position: relative; overflow: hidden;">
-                    <div style="position: absolute; right: -20px; top: -20px; font-size: 80px; opacity: 0.15;">💰</div>
-                    <div id="dailyReminderContent"></div>
-                </div>
-
-                <!-- 资产净值大卡片 -->
-                <div class="dashboard-networth" id="dashboardNetworth">
-                    <div class="nw-label">💎 资产净值</div>
-                    <div class="nw-value" id="dashboardNetworthValue">¥0</div>
-                    <div class="nw-progress">
-                        <div class="nw-progress-label">
-                            <span>🎯 百万目标进度</span>
-                            <span id="dashboardGoalPercent">0%</span>
-                        </div>
-                        <div class="nw-progress-bar">
-                            <div class="nw-progress-fill" id="dashboardGoalFill" style="width: 0%;"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- 🔥 CFP财务生命体征仪表盘 -->
-                <div class="dashboard-card vital-signs-card">
-                    <h3>📌 财务关键指标</h3>
-                    <div class="vital-signs-grid" id="dashboardVitalSigns">
-                        <!-- 由JS动态渲染 -->
-                    </div>
-                </div>
-
-                <!-- 双列布局：预算执行 + 储蓄目标 -->
+                <!-- 双列布局：最近交易 + 年度预算执行（体量均衡，消除166px死白） -->
                 <div class="dashboard-two-col">
+                    <div class="dashboard-card upg-recent-card">
+                        <div class="card-header-flex">
+                            <h3>📋 最近交易</h3>
+                            <a href="javascript:void(0)" onclick="switchPage('record', event)" class="view-all-link">查看全部 →</a>
+                        </div>
+                        <div id="dashboardRecentTx"></div>
+                    </div>
                     <div class="dashboard-card">
                         <h3>📊 年度预算执行</h3>
                         <div id="dashboardBudgetProgress"></div>
                     </div>
-                    <div class="dashboard-card">
-                        <h3>🎯 储蓄目标</h3>
-                        <div id="dashboardGoalsProgress"></div>
-                    </div>
                 </div>
 
-                <!-- 快捷操作 -->
-                <div class="dashboard-quick-actions">
-                    <button class="quick-action-btn" onclick="switchPage('record', event)">
-                        <span class="icon">📝</span>
-                        <span>快速记账</span>
-                    </button>
-                    <button class="quick-action-btn" onclick="showUpdateAssets()">
-                        <span class="icon">💰</span>
-                        <span>更新资产</span>
-                    </button>
-                    <button class="quick-action-btn" onclick="switchPage('analysis', event)">
-                        <span class="icon">📋</span>
-                        <span>查看报告</span>
-                    </button>
-                    <button class="quick-action-btn" onclick="switchPage('wealth', event)">
-                        <span class="icon">🎯</span>
-                        <span>财富管理</span>
-                    </button>
-                </div>
-
-                <!-- 最近交易 -->
-                <div class="dashboard-card">
+                <!-- 储蓄目标横向紧凑条 -->
+                <div class="dashboard-card upg-goals-strip">
                     <div class="card-header-flex">
-                        <h3>📋 最近交易</h3>
-                        <a href="javascript:void(0)" onclick="switchPage('record', event)" class="view-all-link">查看全部 →</a>
+                        <h3>🎯 储蓄目标</h3>
+                        <a href="javascript:void(0)" onclick="switchPage('goals', event)" class="view-all-link">管理目标 →</a>
                     </div>
-                    <div id="dashboardRecentTx"></div>
+                    <div id="dashboardGoalsProgress"></div>
                 </div>
+
+                <!-- 折叠财务关键指标（低频浏览后置） -->
+                <details class="dashboard-card vital-signs-card upg-vital-collapse">
+                    <summary class="upg-vital-summary">📌 财务关键指标（点击展开生命体征）</summary>
+                    <div class="vital-signs-grid" id="dashboardVitalSigns" style="margin-top:12px;">
+                        <!-- 由JS动态渲染 -->
+                    </div>
+                </details>
             </div>
 
             <!-- ==================== 📝 记账页面 ==================== -->
@@ -3170,7 +3188,7 @@
                     <label style="font-weight: 500; margin-bottom: 10px; display: block;">选择类目</label>
                     <div id="categoryGrid"></div>
 
-                    <button class="btn btn-danger" style="width: 100%; padding: 15px; font-size: 16px; margin-top: 15px;" onclick="saveExpense()">💸 记录支出</button>
+                    <button class="btn btn-danger" style="width: 100%; padding: 15px; font-size: 14px; margin-top: 15px;" onclick="saveExpense()">💸 记录支出</button>
                 </div>
 
                 <!-- 收入记录区 -->
@@ -3201,7 +3219,7 @@
                     </div>
                     <input type="hidden" id="incomeType" value="工资">
 
-                    <button class="btn btn-success" style="width: 100%; padding: 15px; font-size: 16px;" onclick="saveIncome()">💰 记录收入</button>
+                    <button class="btn btn-success" style="width: 100%; padding: 15px; font-size: 14px;" onclick="saveIncome()">💰 记录收入</button>
                 </div>
             </div>
 
@@ -3329,7 +3347,7 @@
                         </div>
                         <div class="trend-card__summary">
                             <span style="font-size:12px;color:var(--gray-600);">所选记录净值变化</span>
-                            <span id="trendDelta" style="font-size:13px;font-weight:500;">—</span>
+                            <span id="trendDelta" style="font-size:14px;font-weight:500;">—</span>
                         </div><details class="chart-data"><summary>查看每月数值</summary><div id="trendTable"></div><p class="muted">连线连接已有快照，净值变化不等于投资收益。</p></details>
                     </div>
 
@@ -3381,7 +3399,7 @@
                     <div id="savingsOverview" class="muted">目标进度为单独登记，不额外计入资产。</div>
                 </div>
 
-                <h3 style="font-size: 16px; margin-bottom: 15px;">📋 我的目标</h3>
+                <h3 style="font-size: 15px; margin-bottom: 15px;">📋 我的目标</h3>
                 <div id="goalsList"></div>
 
                 <button class="add-goal-btn" onclick="showAddGoal()">➕ 添加新目标</button>
@@ -3454,14 +3472,14 @@
 
                 <!-- 账户安全 -->
                 <div style="background: var(--gray-100); border-radius: 12px; padding: 15px; margin-bottom: 20px;">
-                    <h3 style="font-size: 16px; margin-bottom: 15px;">🔒 账户安全</h3>
+                    <h3 style="font-size: 15px; margin-bottom: 15px;">🔒 账户安全</h3>
                     <div style="display: flex; gap: 10px; flex-wrap: wrap;">
                         <button class="btn btn-primary" onclick="showChangePassword()">修改密码</button>
                         <button class="btn btn-outline" onclick="showDeleteAccount()">注销账户</button>
                     </div>
                 </div>
 
-                <h3 style="font-size: 16px; margin-bottom: 15px;">📋 类目设置</h3>
+                <h3 style="font-size: 15px; margin-bottom: 15px;">📋 类目设置</h3>
 
                 <div class="settings-tip">
                     💡 修改后会自动保存并同步到云端
@@ -3480,7 +3498,7 @@
 
                 <div id="missingCategoriesAlert" style="display: none; background: #fff5f5; border: 1px solid var(--red-300); border-radius: 12px; padding: 15px; margin-bottom: 15px;">
                     <h4 style="color: var(--red-600); margin-bottom: 10px;">⚠️ 检测到缺失的类目</h4>
-                    <p style="font-size: 13px; color: var(--gray-600); margin-bottom: 10px;">以下类目在你的消费记录中存在，但不在类目列表中：</p>
+                    <p style="font-size: 14px; color: var(--gray-600); margin-bottom: 10px;">以下类目在你的消费记录中存在，但不在类目列表中：</p>
                     <div id="missingCategoriesList" style="margin-bottom: 10px;"></div>
                     <button class="btn btn-primary" onclick="autoFixCategories()">🔧 一键添加缺失类目</button>
                 </div>
@@ -3492,8 +3510,8 @@
 
                 <!-- 资产分组配置（四笔钱 bucket mapping）-->
                 <div style="margin-top: 25px; border-top: 2px solid var(--gray-200); padding-top: 20px;">
-                    <h3 style="font-size: 16px; margin-bottom: 8px;">🗂️ 资产分组配置</h3>
-                    <p style="font-size: 13px; color: var(--gray-600); margin-bottom: 14px;">
+                    <h3 style="font-size: 15px; margin-bottom: 8px;">🗂️ 资产分组配置</h3>
+                    <p style="font-size: 14px; color: var(--gray-600); margin-bottom: 14px;">
                         指定每个资产大类属于哪个分析维度（影响 KPI 卡片和健康度评分）。
                     </p>
                     <div id="bucketSettingsList"></div>
@@ -3502,7 +3520,7 @@
 
                 <!-- 数据迁移工具 -->
                 <div style="margin-top: 25px; border-top: 2px solid var(--gray-200); padding-top: 20px;">
-                    <h3 style="font-size: 16px; margin-bottom: 15px;">🔄 数据迁移工具</h3>
+                    <h3 style="font-size: 15px; margin-bottom: 15px;">🔄 数据迁移工具</h3>
                     <div class="settings-tip" style="margin-bottom: 15px;">
                         💡 更换类目后，旧的消费记录可能关联了已不存在的类目ID。使用此工具可以将旧记录重新映射到新类目。
                     </div>
@@ -3567,11 +3585,11 @@
                 </div>
 
                 <!-- 年度汇总 -->
-                <div id="yearSummary"></div>
+                <div id="yearSummary" class="year-summary"></div>
 
                 <!-- 月度卡片 -->
 
-                <div id="yearGrid"></div>
+                <div id="yearGrid" class="year-grid"></div>
 
                 <!-- 年度类目排行 -->
 
@@ -3678,7 +3696,9 @@
             return result;
         }
         function scopeMoney(value) {
-            return '¥' + Number(value).toLocaleString('zh-CN', {minimumFractionDigits:2, maximumFractionDigits:2});
+            const n = Number(value);
+            const s = Math.abs(n).toLocaleString('zh-CN', {minimumFractionDigits:2, maximumFractionDigits:2});
+            return (n < 0 ? '-¥' : '¥') + s;
         }
         let scopeBudgetYear = new Date().getFullYear();
         function setScopeBudgetYear(value) {
@@ -4566,7 +4586,7 @@
                         <div style="font-weight:600;">${fmt} <span style="font-size:12px;color:var(--gray-600);margin-left:6px;">${labelText}</span></div>
                         <div style="font-size:12px;color:var(--gray-600);">支出${exp}条 / 收入${inc}条</div>
                     </div>
-                    <button class="btn btn-primary" style="font-size:13px;padding:6px 12px;" onclick="restoreAutoBackup(${s.id})">恢复</button>
+                    <button class="btn btn-primary" style="font-size:14px;padding:6px 12px;" onclick="restoreAutoBackup(${s.id})">恢复</button>
                 </div>`;
             }).join('');
             document.getElementById('autoBackupModal').style.display = 'flex';
@@ -4783,7 +4803,7 @@
         function renderDashboard() {
             renderScopeBudgets();renderDashboardKPI();renderDashboardNetworth();renderDashboardBudget();renderDashboardGoals();renderDashboardRecentTx();
             const latest=expenses.map(e=>e.date).sort().at(-1),pending=rvState().pending.filter(p=>!p.resolvedAt).length;
-            rvPut('dailyReminderContent',`<strong>账本记录至 ${escapeHtml(latest||'暂无')}</strong><p style="margin-top:8px;font-size:13px;line-height:1.7">未新增收入即无进账；资产沿用上次登记余额。${pending?`<br><a style="color:inherit" href="#" onclick="switchPage('record');return false">${pending} 笔金额待补，未计入支出 →</a>`:''}</p>`);
+            rvPut('dailyReminderContent',`<strong>账本记录至 ${escapeHtml(latest||'暂无')}</strong><p style="margin-top:8px;font-size:14px;line-height:1.7">未新增收入即无进账；资产沿用上次登记余额。${pending?`<br><a style="color:inherit" href="#" onclick="switchPage('record');return false">${pending} 笔金额待补，未计入支出 →</a>`:''}</p>`);
             renderDashboardVitalSigns();
         }
 
@@ -4840,7 +4860,7 @@
                 <div class="kpi-card balance">
                     <div class="kpi-label">📊 本月结余</div>
                     <div class="kpi-value" style="color: ${balance >= 0 ? 'var(--green-600)' : 'var(--red-600)'}">
-                        ${balance >= 0 ? '+' : ''}¥${balance.toLocaleString()}
+                        ${balance >= 0 ? '+' : '-'}¥${Math.abs(balance).toLocaleString()}
                     </div>
                 </div>
                 <div class="kpi-card rate">
@@ -5313,7 +5333,7 @@ function renderBudgetCheckup() {
                             ${uncategorizedExpenses.map(e => `
                                 <div class="detail-item">
                                     <span class="date">${e.date.slice(5)}</span>
-                        <span class="item">${escapeHtml(e.item)} <span style="color: var(--red-500); font-size: 11px;">(原类目: ${escapeHtml(e.categoryName || 'ID:' + e.categoryId)})</span></span>
+                        <span class="item">${escapeHtml(e.item)} <span style="color: var(--red-500); font-size: 12px;">(原类目: ${escapeHtml(e.categoryName || 'ID:' + e.categoryId)})</span></span>
                                     <span class="amount">¥${e.amount.toFixed(2)}</span>
                                 </div>
                             `).join('')}
@@ -5801,9 +5821,9 @@ function renderBudgetCheckup() {
                 panel.style.display = 'block';
                 panel.innerHTML = `
                     <div style="background: var(--green-100); border-radius: 12px; padding: 20px; text-align: center;">
-                        <div style="font-size: 40px; margin-bottom: 10px;">✅</div>
+                        <div style="font-size: 28px; margin-bottom: 10px;">✅</div>
                         <h4 style="color: var(--success);">所有消费记录都已正确关联类目</h4>
-                        <p style="font-size: 13px; color: var(--gray-600); margin-top: 8px;">无需迁移</p>
+                        <p style="font-size: 14px; color: var(--gray-600); margin-top: 8px;">无需迁移</p>
                     </div>
                 `;
                 return;
@@ -5860,7 +5880,7 @@ function renderBudgetCheckup() {
             panel.innerHTML = `
                 <div style="background: #fff5f5; border: 2px solid #fed7d7; border-radius: 12px; padding: 20px; margin-bottom: 15px;">
                     <h4 style="color: #c53030; margin-bottom: 8px;">⚠️ 发现 ${migrationList.length} 组记录需要迁移</h4>
-                    <p style="font-size: 13px; color: var(--gray-600);">
+                    <p style="font-size: 14px; color: var(--gray-600);">
                         共 ${totalRecords} 条记录，总金额 ¥${totalAmount.toFixed(0)}<br>
                         ${mismatchCount > 0 ? `🔀 ${mismatchCount} 组是ID含义变更（旧类目名≠新类目名）` : ''}
                         ${orphanCount > 0 ? `<br>❌ ${orphanCount} 组是ID已不存在` : ''}
@@ -5868,22 +5888,22 @@ function renderBudgetCheckup() {
                 </div>
 
                 <div style="background: white; border: 1px solid var(--gray-300); border-radius: 12px; overflow: hidden;">
-                    <div style="background: var(--gray-100); padding: 12px 15px; display: grid; grid-template-columns: 1.2fr 50px 70px 1.2fr; gap: 8px; align-items: center; font-weight: 600; font-size: 13px;">
+                    <div style="background: var(--gray-100); padding: 12px 15px; display: grid; grid-template-columns: 1.2fr 50px 70px 1.2fr; gap: 8px; align-items: center; font-weight: 600; font-size: 14px;">
                         <span>旧类目</span>
                         <span>笔数</span>
                         <span>金额</span>
                         <span>映射到新类目 →</span>
                     </div>
                     ${migrationList.map((o, idx) => `
-                        <div style="padding: 12px 15px; display: grid; grid-template-columns: 1.2fr 50px 70px 1.2fr; gap: 8px; align-items: center; border-top: 1px solid var(--gray-200); font-size: 13px; ${o.isMismatch ? 'background: #fffbeb;' : ''}">
+                        <div style="padding: 12px 15px; display: grid; grid-template-columns: 1.2fr 50px 70px 1.2fr; gap: 8px; align-items: center; border-top: 1px solid var(--gray-200); font-size: 14px; ${o.isMismatch ? 'background: #fffbeb;' : ''}">
                             <div>
                                 <strong>${escapeHtml(o.oldName)}</strong>
-                                <span style="color: var(--gray-500); font-size: 11px;">(ID:${escapeHtml(o.oldId)})</span>
-                                ${o.isMismatch ? `<div style="font-size: 11px; color: #b7791f;">🔀 当前ID${escapeHtml(o.oldId)}=${escapeHtml(o.newCurrentName)}</div>` : ''}
+                                <span style="color: var(--gray-500); font-size: 12px;">(ID:${escapeHtml(o.oldId)})</span>
+                                ${o.isMismatch ? `<div style="font-size: 12px; color: #b7791f;">🔀 当前ID${escapeHtml(o.oldId)}=${escapeHtml(o.newCurrentName)}</div>` : ''}
                             </div>
                             <span>${o.records.length}笔</span>
                             <span style="color: var(--danger);">¥${o.totalAmount.toFixed(0)}</span>
-                            <select id="migrate_${idx}" style="padding: 8px; border-radius: 6px; border: 1px solid var(--gray-300); font-size: 13px;">
+                            <select id="migrate_${idx}" style="padding: 8px; border-radius: 6px; border: 1px solid var(--gray-300); font-size: 14px;">
                                 ${categories.map(c => `<option value="${escapeHtml(c.id)}" ${c.id === suggestNewCategory(o.oldName) ? 'selected' : ''}>${escapeHtml(c.id)}. ${escapeHtml(c.name)} (${escapeHtml(c.type)})</option>`).join('')}
                             </select>
                         </div>
@@ -5974,12 +5994,12 @@ function renderBudgetCheckup() {
             // 隐藏面板并显示结果
             document.getElementById('migrationPanel').innerHTML = `
                 <div style="background: var(--green-100); border-radius: 12px; padding: 20px; text-align: center;">
-                    <div style="font-size: 40px; margin-bottom: 10px;">🎉</div>
+                    <div style="font-size: 28px; margin-bottom: 10px;">🎉</div>
                     <h4 style="color: var(--success);">迁移完成！</h4>
                     <p style="font-size: 14px; color: var(--gray-600); margin-top: 8px;">
                         成功迁移 <strong>${totalMigrated}</strong> 条记录
                     </p>
-                    <div style="margin-top: 12px; font-size: 13px; color: var(--gray-500); text-align: left;">
+                    <div style="margin-top: 12px; font-size: 14px; color: var(--gray-500); text-align: left;">
                         ${mappings.map(m => `✅ ${escapeHtml(m.oldName)} → ${escapeHtml(m.newName)} (${m.count}笔)`).join('<br>')}
                     </div>
                 </div>
@@ -6448,6 +6468,10 @@ function renderBudgetCheckup() {
             renderBarChart(categorySpending);
         }
 
+        if (typeof Chart !== 'undefined' && Chart.defaults && Chart.defaults.font) {
+            Chart.defaults.font.size = 12;
+            Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+        }
         function renderPieChart(categorySpending) {
             const ctx = document.getElementById('pieChart').getContext('2d');
 
@@ -6503,7 +6527,7 @@ function renderBudgetCheckup() {
                             labels: {
                                 boxWidth: 12,
                                 padding: 10,
-                                font: { size: 11 }
+                                font: { size: 12 }
                             }
                         },
                         tooltip: {
@@ -6578,7 +6602,7 @@ function renderBudgetCheckup() {
                     plugins: {
                         legend: {
                             position: 'top',
-                            labels: { boxWidth: 12, padding: 10, font: { size: 11 } }
+                            labels: { boxWidth: 12, padding: 10, font: { size: 12 } }
                         },
                         tooltip: {
                             callbacks: {
@@ -6595,7 +6619,7 @@ function renderBudgetCheckup() {
                                 maxRotation: 0,
                                 autoSkip: true,
                                 maxTicksLimit: 10,
-                                font: { size: 10 }
+                                font: { size: 12 }
                             }
                         },
                         y: {
@@ -6603,7 +6627,7 @@ function renderBudgetCheckup() {
                             grid: { color: '#e2e8f0' },
                             ticks: {
                                 callback: function(value) { return '¥' + value; },
-                                font: { size: 10 }
+                                font: { size: 12 }
                             }
                         },
                         y1: {
@@ -6611,7 +6635,7 @@ function renderBudgetCheckup() {
                             grid: { display: false },
                             ticks: {
                                 callback: function(value) { return '¥' + value; },
-                                font: { size: 10 }
+                                font: { size: 12 }
                             }
                         }
                     }
@@ -6661,7 +6685,7 @@ function renderBudgetCheckup() {
                     plugins: {
                         legend: {
                             position: 'top',
-                            labels: { boxWidth: 12, padding: 15, font: { size: 11 } }
+                            labels: { boxWidth: 12, padding: 15, font: { size: 12 } }
                         },
                         tooltip: {
                             callbacks: {
@@ -6675,7 +6699,7 @@ function renderBudgetCheckup() {
                         x: {
                             grid: { display: false },
                             ticks: {
-                                font: { size: 10 },
+                                font: { size: 12 },
                                 maxRotation: 45,
                                 minRotation: 0
                             }
@@ -6684,7 +6708,7 @@ function renderBudgetCheckup() {
                             grid: { color: '#e2e8f0' },
                             ticks: {
                                 callback: function(value) { return '¥' + value; },
-                                font: { size: 10 }
+                                font: { size: 12 }
                             }
                         }
                     }
@@ -6711,7 +6735,7 @@ function renderBudgetCheckup() {
             const months=Array.from({length:12},(_,i)=>{const key=year+'-'+String(i+1).padStart(2,'0'),r=rvRange('month',year,i+1),v=rvMetrics(r);return {key,month:i+1,...v,future:r.future,known:v.count>0||v.events.length>0||rvMonthStatus(key).verified};});
             const known=months.filter(m=>!m.future&&m.known),max=known.length?Math.max(...known.map(m=>m.cash)):null;
             const items=[['全年已记净付款',known.length?scopeMoney(x.cash):'未知'],['消费笔数',String(x.count)],['有记录月份',known.length+' 个月'],['最高已记月份',max===null?'—':scopeMoney(max)]];
-            rvPut('yearSummary',`<h3>📊 ${year} 年度汇总</h3><div class="year-summary-grid">${items.map(([label,value])=>`<div class="year-summary-item"><div class="label">${label}</div><div class="value">${value}</div></div>`).join('')}</div><p style="margin-top:16px;font-size:13px">未知月份不补零，统计仅包含已有明细。完整同比请到月／季／年复盘。</p>`);
+            rvPut('yearSummary',`<h3>📊 ${year} 年度汇总</h3><div class="year-summary-grid">${items.map(([label,value])=>`<div class="year-summary-item"><div class="label">${label}</div><div class="value">${value}</div></div>`).join('')}</div><p style="margin-top:16px;font-size:14px">未知月份不补零，统计仅包含已有明细。完整同比请到月／季／年复盘。</p>`);
             rvPut('yearGrid',months.map(m=>`<button class="month-card ${m.key===localDateString().slice(0,7)?'current':''}" onclick="jumpToMonth(${year},${m.month})"><div class="month-name">${m.month}月</div><div class="month-amount">${m.future?'未开始':m.known?scopeMoney(m.cash):'未知'}</div><div class="month-count">${m.future?'—':m.count+' 笔'}</div></button>`).join(''));
             const cats=categories.map(c=>({...c,amount:rvSum(expenses.filter(e=>e.date>=range.start&&e.date<=range.end&&e.categoryId===c.id))})).filter(c=>c.amount!==0).sort((a,b)=>b.amount-a.amount);
             rvPut('yearCategoryRank',cats.map(c=>`<div class="record-item"><div class="info">${escapeHtml(c.name)}</div><div class="amount">${scopeMoney(c.amount)}</div></div>`).join('')||'<p class="muted">该年度暂无消费记录。</p>');
@@ -6875,11 +6899,11 @@ function renderBudgetCheckup() {
                         <div class="checkin-modal-title">📅 ${month}月记账打卡</div>
                         <button class="checkin-modal-close" onclick="document.getElementById('checkinModal').remove()">✕</button>
                     </div>
-                    <div style="text-align: center; margin-bottom: 15px; font-size: 13px; color: var(--gray-600);">
+                    <div style="text-align: center; margin-bottom: 15px; font-size: 14px; color: var(--gray-600);">
                         已打卡 <span style="color: var(--success); font-weight: 600;">${checkedCount}</span>/${today}天 (${checkinRate}%)
                     </div>
                     <div class="checkin-grid">${calendarHTML}</div>
-                    <div style="display: flex; gap: 15px; margin-top: 12px; font-size: 11px; color: var(--gray-500); justify-content: center;">
+                    <div style="display: flex; gap: 15px; margin-top: 12px; font-size: 12px; color: var(--gray-500); justify-content: center;">
                         <span>🟢 已记账</span>
                         <span>⬜ 未记账</span>
                     </div>
@@ -7245,10 +7269,10 @@ function renderBudgetCheckup() {
 
             // 中心文字
             ctx.fillStyle = '#2d3748';
-            ctx.font = 'bold 16px sans-serif';
+            ctx.font = 'bold 15px sans-serif';
             ctx.textAlign = 'center';
             ctx.fillText('¥' + (total / 10000).toFixed(1) + 'w', centerX, centerY);
-            ctx.font = '11px sans-serif';
+            ctx.font = '12px sans-serif';
             ctx.fillStyle = '#718096';
             ctx.fillText('年收入', centerX, centerY + 16);
 
@@ -7296,14 +7320,14 @@ function renderBudgetCheckup() {
                 // Y轴标签
                 const val = maxVal - (range / 4) * i;
                 ctx.fillStyle = '#718096';
-                ctx.font = '11px sans-serif';
+                ctx.font = '12px sans-serif';
                 ctx.textAlign = 'right';
                 ctx.fillText((val / 10000).toFixed(0) + 'w', padding.left - 8, y + 4);
             }
 
             // X轴标签
             ctx.fillStyle = '#718096';
-            ctx.font = '11px sans-serif';
+            ctx.font = '12px sans-serif';
             ctx.textAlign = 'center';
             monthlyData.forEach((m, i) => {
                 const x = padding.left + (chartWidth / 11) * i;
@@ -7434,7 +7458,7 @@ function renderBudgetCheckup() {
 
                 const val = maxVal - (maxVal / 4) * i;
                 ctx.fillStyle = '#718096';
-                ctx.font = '10px sans-serif';
+                ctx.font = '12px sans-serif';
                 ctx.textAlign = 'right';
                 ctx.fillText((val / 10000).toFixed(0) + 'w', padding.left - 8, y + 4);
             }
@@ -7460,7 +7484,7 @@ function renderBudgetCheckup() {
 
                 // 年份标签
                 ctx.fillStyle = '#2d3748';
-                ctx.font = 'bold 11px sans-serif';
+                ctx.font = 'bold 12px sans-serif';
                 ctx.textAlign = 'center';
                 ctx.fillText(data.year + '年', x, height - 10);
             });
@@ -7769,8 +7793,8 @@ function renderBudgetCheckup() {
             if (!el) return;
             el.innerHTML = ASSET_TYPES.map(t => `
                 <div style="display:flex;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--gray-200);">
-                    <span style="flex:1;font-size:13px;font-weight:500;">${escapeHtml(t.icon || '')} ${escapeHtml(t.name)}</span>
-                    <select data-typeid="${escapeHtml(t.id)}" style="padding:4px 8px;border-radius:var(--r-md);border:1px solid var(--gray-300);font-size:13px;color:var(--gray-800);">
+                    <span style="flex:1;font-size:14px;font-weight:500;">${escapeHtml(t.icon || '')} ${escapeHtml(t.name)}</span>
+                    <select data-typeid="${escapeHtml(t.id)}" style="padding:4px 8px;border-radius:var(--r-md);border:1px solid var(--gray-300);font-size:14px;color:var(--gray-800);">
                         ${['liquid','invest','property','debt','receivable'].map(b =>
                             `<option value="${b}" ${bucketOf(t.id) === b ? 'selected' : ''}>${BUCKET_LABELS[b]}</option>`
                         ).join('')}
@@ -7940,7 +7964,7 @@ function renderBudgetCheckup() {
 
             const detailGroupsEl = document.getElementById('detailGroups');
             if (detailGroupsEl) detailGroupsEl.innerHTML = html ||
-                '<div style="text-align:center;padding:24px;color:var(--gray-500);font-size:13px;">暂无资产数据<br>点击「⟳ 快照」录入</div>';
+                '<div style="text-align:center;padding:24px;color:var(--gray-500);font-size:14px;">暂无资产数据<br>点击「⟳ 快照」录入</div>';
         }
 
 
@@ -7988,7 +8012,7 @@ function renderBudgetCheckup() {
                             ${type.items.map((item, itemIndex) => `
                                 <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: white; border-radius: 8px; margin-bottom: 6px;">
                                     <span>${escapeHtml(item.icon)} ${escapeHtml(item.name)}</span>
-                                    <button class="btn btn-sm" style="background: #f56565; color: white; font-size: 11px; padding: 3px 8px;" onclick="removeAssetItem(${typeIndex}, ${itemIndex})">删除</button>
+                                    <button class="btn btn-sm" style="background: #f56565; color: white; font-size: 12px; padding: 3px 8px;" onclick="removeAssetItem(${typeIndex}, ${itemIndex})">删除</button>
                                 </div>
                             `).join('')}
                         </div>
@@ -7998,7 +8022,7 @@ function renderBudgetCheckup() {
 
             html += `
                 <div style="padding: 15px; background: #f0f0f0; border-radius: 12px; border: 2px dashed #ccc; text-align: center; cursor: pointer;" onclick="addAssetType()">
-                    <span style="font-size: 24px;">➕</span><br>
+                    <span style="font-size: 20px;">➕</span><br>
                     <span style="color: #666;">添加新的资产大类</span>
                 </div>
             `;
@@ -8104,7 +8128,7 @@ function renderBudgetCheckup() {
                     const asset = assets.find(a => a.id === item.id);
                     const val = asset?.value ?? '';
                     formHtml += `<div class="snapshot-input-row">
-                        <label>${escapeHtml(item.icon || '')} ${escapeHtml(item.name)}<span style="font-size:11px;color:var(--gray-500);margin-left:4px;">${escapeHtml(type.name)}</span></label>
+                        <label>${escapeHtml(item.icon || '')} ${escapeHtml(item.name)}<span style="font-size:12px;color:var(--gray-500);margin-left:4px;">${escapeHtml(type.name)}</span></label>
                         <input type="number" id="asset_${escapeHtml(item.id)}" value="${escapeHtml(val)}" placeholder="请核对金额" step="0.01" min="0"
                                onfocus="this.select()"
                                >
@@ -8117,12 +8141,12 @@ function renderBudgetCheckup() {
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
                         <div style="font-size:15px;font-weight:500;color:var(--gray-800);">月度资产快照</div>
                         <select id="assetMonth" onchange="loadMonthAssetData(this.value)"
-                            style="padding:6px 10px;border:1px solid var(--gray-300);border-radius:var(--r-md);font-size:13px;color:var(--gray-800);">
+                            style="padding:6px 10px;border:1px solid var(--gray-300);border-radius:var(--r-md);font-size:14px;color:var(--gray-800);">
                             ${monthOptions}
                         </select>
                     </div>
                     <div style="max-height:400px;overflow-y:auto;margin-bottom:16px;">${formHtml}</div>
-                    <div style="font-size:11px;color:var(--gray-500);margin-bottom:12px;">
+                    <div style="font-size:12px;color:var(--gray-500);margin-bottom:12px;">
                         请逐项核对余额；空白不会记为零。保存会新增快照；本月快照同时更新余额。
                     </div>
                     <div style="display:flex;gap:8px;">
@@ -8188,11 +8212,11 @@ function renderBudgetCheckup() {
                 : sorted.map((h, idx) => {
                     const detailsHtml = h.details
                         ? Object.entries(h.details).map(([id, v]) =>
-                            `<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:13px;color:var(--gray-700);">
+                            `<div style="display:flex;justify-content:space-between;padding:4px 0;font-size:14px;color:var(--gray-700);">
                                 <span>${escapeHtml(itemNameMap[id] || id)}</span>
                                 <span>¥${Number(v).toLocaleString()}</span>
                             </div>`).join('')
-                        : '<div style="font-size:13px;color:var(--gray-500);">（无明细数据）</div>';
+                        : '<div style="font-size:14px;color:var(--gray-500);">（无明细数据）</div>';
 
                     // 用 id 做唯一标识，旧数据没有 id 用 date 兜底
                     const recId = h.id != null ? h.id : `legacy_${h.date}`;
@@ -8222,12 +8246,12 @@ function renderBudgetCheckup() {
             modal.innerHTML = `
                 <div class="modal" style="max-width:600px;">
                     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:15px;">
-                        <h3 style="margin:0;">📜 完整资产历史 <span style="font-size:13px;color:var(--gray-500);font-weight:normal;">（${sorted.length} 条）</span></h3>
+                        <h3 style="margin:0;">📜 完整资产历史 <span style="font-size:14px;color:var(--gray-500);font-weight:normal;">（${sorted.length} 条）</span></h3>
                         <button class="btn btn-outline btn-sm" onclick="closeAssetHistoryModal()">关闭</button>
                     </div>
                     <div style="background:var(--gray-100);border-radius:10px;padding:10px;margin-bottom:12px;">
                         <canvas id="assetHistoryChart" style="width:100%;display:block;cursor:pointer;"></canvas>
-                        <div style="font-size:11px;color:var(--gray-500);text-align:center;margin-top:4px;">
+                        <div style="font-size:12px;color:var(--gray-500);text-align:center;margin-top:4px;">
                             X 轴按真实时间比例分布；点击曲线上任意点查看该次更新详情
                         </div>
                     </div>
@@ -8277,7 +8301,7 @@ function renderBudgetCheckup() {
                 ctx.textAlign = 'center';
                 ctx.fillText(`¥${Number(sortedAsc[0].total).toLocaleString()}`, cx, cy - 12);
                 ctx.fillStyle = '#718096';
-                ctx.font = '10px sans-serif';
+                ctx.font = '12px sans-serif';
                 const d = new Date(sortedAsc[0].date);
                 ctx.fillText(`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`, cx, cy + 22);
                 return;
@@ -8300,7 +8324,7 @@ function renderBudgetCheckup() {
             ctx.strokeStyle = '#e2e8f0';
             ctx.lineWidth = 1;
             ctx.fillStyle = '#718096';
-            ctx.font = '10px sans-serif';
+            ctx.font = '12px sans-serif';
             ctx.textAlign = 'right';
             for (let i = 0; i <= 3; i++) {
                 const y = padding.top + (chartHeight / 3) * i;
@@ -8360,7 +8384,7 @@ function renderBudgetCheckup() {
                 return `${d.getFullYear()}/${String(d.getMonth()+1).padStart(2,'0')}`;
             };
             ctx.fillStyle = '#718096';
-            ctx.font = '10px sans-serif';
+            ctx.font = '12px sans-serif';
             ctx.textAlign = 'center';
             ctx.fillText(fmtDate(tMin), padding.left, canvas.height - 10);
             ctx.fillText(fmtDate(tMax), canvas.width - padding.right, canvas.height - 10);
@@ -8371,7 +8395,7 @@ function renderBudgetCheckup() {
             // 首尾值标注
             const valLabel = v => v >= 10000 ? `${(v / 10000).toFixed(1)}w` : `${Math.round(v / 1000)}k`;
             ctx.fillStyle = '#1a202c';
-            ctx.font = 'bold 10px sans-serif';
+            ctx.font = 'bold 12px sans-serif';
             ctx.textAlign = 'center';
             ctx.fillText(valLabel(data[0]), points[0].x, points[0].y - 10);
             ctx.fillText(valLabel(data[data.length - 1]), points[points.length - 1].x, points[points.length - 1].y - 10);
@@ -8609,19 +8633,19 @@ function renderBudgetCheckup() {
                     <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 15px; margin-top: 10px;">
                         <div style="text-align: center; padding: 15px; background: var(--green-100); border-radius: 10px;">
                             <div style="font-size: 12px; color: var(--gray-600);">总收入</div>
-                            <div style="font-size: 24px; font-weight: 700; color: var(--success);">¥${totalIncome.toFixed(0)}</div>
+                            <div style="font-size: 20px; font-weight: 700; color: var(--success);">¥${totalIncome.toFixed(0)}</div>
                         </div>
                         <div style="text-align: center; padding: 15px; background: var(--pink-100); border-radius: 10px;">
                             <div style="font-size: 12px; color: var(--gray-600);">总支出</div>
-                            <div style="font-size: 24px; font-weight: 700; color: var(--danger);">¥${totalExpense.toFixed(0)}</div>
+                            <div style="font-size: 20px; font-weight: 700; color: var(--danger);">¥${totalExpense.toFixed(0)}</div>
                         </div>
                         <div style="text-align: center; padding: 15px; background: ${balance >= 0 ? 'var(--green-100)' : 'var(--pink-100)'}; border-radius: 10px;">
                             <div style="font-size: 12px; color: var(--gray-600);">结余</div>
-                            <div style="font-size: 24px; font-weight: 700; color: ${balance >= 0 ? 'var(--success)' : 'var(--danger)'};">¥${balance.toFixed(0)}</div>
+                            <div style="font-size: 20px; font-weight: 700; color: ${balance >= 0 ? 'var(--success)' : 'var(--danger)'};">¥${balance.toFixed(0)}</div>
                         </div>
                         <div style="text-align: center; padding: 15px; background: var(--gray-100); border-radius: 10px;">
                             <div style="font-size: 12px; color: var(--gray-600);">储蓄率</div>
-                            <div style="font-size: 24px; font-weight: 700;">${savingRate.toFixed(1)}%</div>
+                            <div style="font-size: 20px; font-weight: 700;">${savingRate.toFixed(1)}%</div>
                         </div>
                     </div>
                 </div>
@@ -8769,13 +8793,13 @@ function renderBudgetCheckup() {
             const progressColor = progressPercent > 90 ? '#fc8181' : progressPercent > 70 ? '#fbd38d' : 'rgba(255,255,255,0.8)';
 
             document.getElementById('dailyReminderContent').innerHTML = `
-                <div style="font-size: 13px; opacity: 0.85; margin-bottom: 4px;">${emoji} ${month}月${day}日 · 还剩${daysLeft}天</div>
-                <div style="font-size: 24px; font-weight: 700; margin-bottom: 6px;">${mainText}</div>
-                <div style="font-size: 13px; opacity: 0.8; margin-bottom: 12px;">${subText}</div>
+                <div style="font-size: 14px; opacity: 0.85; margin-bottom: 4px;">${emoji} ${month}月${day}日 · 还剩${daysLeft}天</div>
+                <div style="font-size: 20px; font-weight: 700; margin-bottom: 6px;">${mainText}</div>
+                <div style="font-size: 14px; opacity: 0.8; margin-bottom: 12px;">${subText}</div>
                 <div style="background: rgba(255,255,255,0.2); border-radius: 10px; height: 8px; overflow: hidden;">
                     <div style="background: ${progressColor}; height: 100%; border-radius: 10px; width: ${progressPercent}%; transition: width 0.5s;"></div>
                 </div>
-                <div style="display: flex; justify-content: space-between; font-size: 11px; opacity: 0.7; margin-top: 4px;">
+                <div style="display: flex; justify-content: space-between; font-size: 12px; opacity: 0.7; margin-top: 4px;">
                     <span>已花 ¥${monthSpent.toFixed(0)}</span>
                     <span>预算 ¥${totalBudget}</span>
                 </div>
@@ -8996,19 +9020,20 @@ function renderBudgetCheckup() {
             if(window.categoryTrendChartInst)window.categoryTrendChartInst.destroy();
             const rows=getMonthlyLatestHistory().filter(h=>h.details).slice(-12),colors=['#4299e1','#48bb78','#ed8936','#9f7aea','#ed64a6','#38b2ac','#718096'];
             const items=ASSET_TYPES.flatMap(t=>t.items).filter(item=>rows.some(h=>Number(h.details[item.id])>0));
-            window.categoryTrendChartInst=new Chart(canvas.getContext('2d'),{type:'line',data:{labels:rows.map(h=>h.month),datasets:items.map((a,i)=>({label:a.name,data:rows.map(h=>Object.hasOwn(h.details,a.id)?Number(h.details[a.id]):null),borderColor:colors[i%colors.length],backgroundColor:colors[i%colors.length],borderWidth:2,pointRadius:2,tension:0,spanGaps:false}))},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:11}}},tooltip:{callbacks:{label:c=>c.dataset.label+' '+scopeMoney(c.parsed.y)}}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:5}},y:{ticks:{callback:v=>Number((v/10000).toFixed(1))+'万'}}}}});
+            window.categoryTrendChartInst=new Chart(canvas.getContext('2d'),{type:'line',data:{labels:rows.map(h=>h.month),datasets:items.map((a,i)=>({label:a.name,data:rows.map(h=>Object.hasOwn(h.details,a.id)?Number(h.details[a.id]):null),borderColor:colors[i%colors.length],backgroundColor:colors[i%colors.length],borderWidth:2,pointRadius:2,tension:0,spanGaps:false}))},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:10,font: { size: 12 }}},tooltip:{callbacks:{label:c=>c.dataset.label+' '+scopeMoney(c.parsed.y)}}},scales:{x:{grid:{display:false},ticks:{maxTicksLimit:5}},y:{ticks:{callback:v=>Number((v/10000).toFixed(1))+'万'}}}}});
         }
     </script>
 
     <script src="review.js?v=20261012.4"></script>
+    <script src="upgrade.js?v=20261203"></script>
     <!-- 自动快照 Modal -->
     <div id="autoBackupModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9999;align-items:center;justify-content:center;padding:20px;">
         <div style="background:white;border-radius:16px;padding:24px;width:100%;max-width:480px;max-height:80vh;display:flex;flex-direction:column;">
             <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-                <h3 style="font-size:18px;">📋 自动快照（最近7份）</h3>
-                <button onclick="closeAutoBackupModal()" style="background:none;border:none;font-size:22px;cursor:pointer;color:var(--gray-600);">✕</button>
+                <h3 style="font-size:15px;">📋 自动快照（最近7份）</h3>
+                <button onclick="closeAutoBackupModal()" style="background:none;border:none;font-size:20px;cursor:pointer;color:var(--gray-600);">✕</button>
             </div>
-            <p style="font-size:13px;color:var(--gray-600);margin-bottom:14px;">每次登录、同步成功、覆盖导入前自动保存。快照仅存本设备浏览器，换设备不共享。</p>
+            <p style="font-size:14px;color:var(--gray-600);margin-bottom:14px;">每次登录、同步成功、覆盖导入前自动保存。快照仅存本设备浏览器，换设备不共享。</p>
             <div id="autoBackupList" style="overflow-y:auto;flex:1;"></div>
         </div>
     </div>

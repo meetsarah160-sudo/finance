@@ -184,3 +184,490 @@ test('restored annual summary labels missing history unknown, not zero or Infini
 test('restored dashboard goal progress uses canonical goal amounts',()=>{
  const h=harness();h.run(`const el={};document.getElementById=()=>el;goals=[{name:'test',targetAmount:200,currentAmount:50}];renderDashboardGoals();`);assert.match(h.run(`document.getElementById('dashboardGoalsProgress').innerHTML`),/25%/);
 });
+
+// ==================== Isolated upgrade.js 2026-budget-alignment tests ====================
+const upgradeSource = fs.readFileSync(__dirname + '/upgrade.js', 'utf8');
+
+function build2026CategoriesFixture() {
+  return [
+    { id: 1, name: '房租', type: '刚性', yearly: 64000, budgetScope: 'personal' },
+    { id: 2, name: '水电煤气话费物业费', type: '刚性', yearly: 2800, budgetScope: 'personal' },
+    { id: 3, name: '公司代账费', type: '刚性', yearly: 9000, budgetScope: 'business' },
+    { id: 4, name: '保险_基础', type: '刚性', yearly: 15673, budgetScope: 'personal' },
+    { id: 5, name: '保险_中端', type: '刚性', yearly: 20000, budgetScope: 'personal' },
+    { id: 6, name: '生活费', type: '日常', yearly: 24000, budgetScope: 'personal' },
+    { id: 7, name: '交通', type: '日常', yearly: 6000, budgetScope: 'personal' },
+    { id: 8, name: '家政', type: '弹性', yearly: 1400, budgetScope: 'personal' },
+    { id: 9, name: '餐饮_外食/卖', type: '弹性', yearly: 6000, budgetScope: 'personal' },
+    { id: 10, name: '社交social', type: '弹性', yearly: 4000, budgetScope: 'personal' },
+    { id: 11, name: '身体健康类', type: '弹性', yearly: 8000, budgetScope: 'personal' },
+    { id: 12, name: '朋友_生日礼物', type: '弹性', yearly: 5000, budgetScope: 'personal' },
+    { id: 13, name: '朋友_节日礼物', type: '弹性', yearly: 2000, budgetScope: 'personal' },
+    { id: 14, name: '朋友_赠礼', type: '弹性', yearly: 2000, budgetScope: 'personal' },
+    { id: 15, name: '家人', type: '弹性', yearly: 5000, budgetScope: 'personal' },
+    { id: 16, name: '服装鞋帽', type: '弹性', yearly: 6000, budgetScope: 'personal' },
+    { id: 17, name: '美容美妆美发', type: '弹性', yearly: 6000, budgetScope: 'personal' },
+    { id: 18, name: '体检', type: '弹性', yearly: 2000, budgetScope: 'personal' },
+    { id: 19, name: '旅行', type: '弹性', yearly: 15000, budgetScope: 'personal' },
+    { id: 20, name: '小零用', type: '弹性', yearly: 6000, budgetScope: 'personal' },
+    { id: 21, name: '备用金', type: '弹性', yearly: 6000, budgetScope: 'personal' },
+    { id: 22, name: '创业购置', type: '弹性', yearly: 5000, budgetScope: 'business' },
+    { id: 23, name: '贷款－车贷', type: '刚性', yearly: 0, budgetScope: 'personal' },
+    { id: 24, name: '社保', type: '刚性', yearly: 0, budgetScope: 'personal' }
+  ];
+}
+
+function upgradeHarness(opts = {}) {
+  const byId = new Map();
+  const cache = new Map(Object.entries(opts.storage || {}));
+  const toasts = [];
+  function makeEl(tag = 'div', id = '') {
+    let _id = id;
+    let _html = '';
+    const classes = new Set();
+    const el = {
+      tagName: String(tag).toUpperCase(),
+      children: [],
+      parentElement: null,
+      style: {},
+      dataset: {},
+      value: '',
+      textContent: '',
+      options: [],
+      get innerHTML() { return _html; },
+      set innerHTML(val) {
+        _html = String(val ?? '');
+        for (const m of _html.matchAll(/<textarea[^>]*\bid="([^"]+)"[^>]*>([\s\S]*?)<\/textarea>/g)) {
+          const child = makeEl('textarea', m[1]);
+          child.value = m[2];
+        }
+        for (const m of _html.matchAll(/<input[^>]*\bid="([^"]+)"[^>]*>/g)) {
+          const child = makeEl('input', m[1]);
+          const vmMatch = m[0].match(/\bvalue="([^"]*)"/);
+          if (vmMatch) child.value = vmMatch[1];
+        }
+      },
+      get id() { return _id; },
+      set id(v) {
+        if (_id && byId.get(_id) === el) byId.delete(_id);
+        _id = String(v || '');
+        if (_id) byId.set(_id, el);
+      },
+      get firstChild() { return el.children[0] || null; },
+      get previousElementSibling() {
+        if (!el.parentElement) return null;
+        const idx = el.parentElement.children.indexOf(el);
+        return idx > 0 ? el.parentElement.children[idx - 1] : null;
+      },
+      get nextElementSibling() {
+        if (!el.parentElement) return null;
+        const idx = el.parentElement.children.indexOf(el);
+        return idx >= 0 && idx < el.parentElement.children.length - 1 ? el.parentElement.children[idx + 1] : null;
+      },
+      set className(cls) {
+        classes.clear();
+        String(cls || '').split(/\s+/).filter(Boolean).forEach(c => classes.add(c));
+      },
+      get className() { return [...classes].join(' '); },
+      classList: {
+        add(...xs) { xs.forEach(x => classes.add(x)); },
+        remove(...xs) { xs.forEach(x => classes.delete(x)); },
+        contains(x) { return classes.has(x); },
+        toggle(x, force) {
+          if (force === true) { classes.add(x); return true; }
+          if (force === false) { classes.delete(x); return false; }
+          if (classes.has(x)) { classes.delete(x); return false; }
+          classes.add(x); return true;
+        }
+      },
+      appendChild(child) {
+        if (!child) return child;
+        if (child.parentElement) child.remove();
+        child.parentElement = el;
+        el.children.push(child);
+        if (child.id) byId.set(child.id, child);
+        return child;
+      },
+      prepend(child) {
+        if (!child) return child;
+        if (child.parentElement) child.remove();
+        child.parentElement = el;
+        el.children.unshift(child);
+        if (child.id) byId.set(child.id, child);
+        return child;
+      },
+      insertAdjacentElement(pos, child) {
+        if (!child || !el.parentElement) return child;
+        if (child.parentElement) child.remove();
+        const siblings = el.parentElement.children;
+        const idx = siblings.indexOf(el);
+        const insertAt = pos === 'afterend' ? idx + 1 : idx;
+        siblings.splice(Math.max(0, insertAt), 0, child);
+        child.parentElement = el.parentElement;
+        if (child.id) byId.set(child.id, child);
+        return child;
+      },
+      remove() {
+        if (el.parentElement) {
+          const idx = el.parentElement.children.indexOf(el);
+          if (idx >= 0) el.parentElement.children.splice(idx, 1);
+          el.parentElement = null;
+        }
+        if (_id && byId.get(_id) === el) byId.delete(_id);
+      },
+      addEventListener() {},
+      getContext() { return {}; },
+      scrollIntoView() {},
+      closest() { return null; },
+      querySelector(sel) {
+        if (!sel) return null;
+        if (sel.startsWith('#')) return byId.get(sel.slice(1)) || null;
+        if (sel.startsWith('.')) {
+          const cls = sel.slice(1);
+          return el.children.find(c => c.classList.contains(cls)) || null;
+        }
+        return null;
+      },
+      querySelectorAll(sel) {
+        if (!sel || !sel.startsWith('.')) return [];
+        const cls = sel.slice(1);
+        return el.children.filter(c => c.classList.contains(cls));
+      }
+    };
+    if (_id) byId.set(_id, el);
+    return el;
+  }
+
+  const body = makeEl('body', 'docBody');
+  const pageDashboard = makeEl('div', 'page-dashboard');
+  const upgOverviewCockpit = makeEl('div', 'upgOverviewCockpit');
+  pageDashboard.appendChild(upgOverviewCockpit);
+
+  const pageCheckup = makeEl('div', 'page-checkup');
+  const checkupOv = makeEl('div', 'checkupOv');
+  checkupOv.className = 'overview-card';
+  pageCheckup.appendChild(checkupOv);
+
+  const pageReport = makeEl('div', 'page-report');
+  const reportControls = makeEl('div', 'reportControls');
+  reportControls.className = 'report-controls';
+  const reportMode = makeEl('select', 'reportMode'); reportMode.value = 'month';
+  const reportScope = makeEl('select', 'reportScope'); reportScope.value = '';
+  const reportMonth = makeEl('select', 'reportMonth'); reportMonth.value = opts.reportMonth || '2026-11';
+  const reportContent = makeEl('div', 'reportContent');
+  pageReport.appendChild(reportControls);
+  pageReport.appendChild(reportMode);
+  pageReport.appendChild(reportScope);
+  pageReport.appendChild(reportMonth);
+  pageReport.appendChild(reportContent);
+
+  const pageBudget = makeEl('div', 'page-budget');
+  const annualScopeBudget = makeEl('div', 'annualScopeBudget');
+  const budgetList = makeEl('div', 'budgetList');
+  pageBudget.appendChild(annualScopeBudget);
+  pageBudget.appendChild(budgetList);
+
+  const pageAssets = makeEl('div', 'page-assets');
+  const upgReceivablesLedger = makeEl('section', 'upgReceivablesLedger');
+  pageAssets.appendChild(upgReceivablesLedger);
+
+  [pageDashboard, pageCheckup, pageReport, pageBudget, pageAssets].forEach(p => body.appendChild(p));
+  makeEl('div', 'syncStatus');
+  makeEl('div', 'displayUser');
+
+  const dummyParent = makeEl('div', '');
+  const dummyElem = makeEl('div', '');
+  dummyElem.parentElement = dummyParent;
+  const locationObj = { hostname: '127.0.0.1', search: '?sandbox=1' };
+  const docObj = {
+    body,
+    getElementById: id => byId.get(id) || (/^upg/.test(id) ? null : dummyElem),
+    createElement: tag => makeEl(tag),
+    querySelector: sel => sel.startsWith('#') ? (byId.get(sel.slice(1)) || null) : null,
+    querySelectorAll: () => [],
+    addEventListener() {},
+    documentElement: { style: {} }
+  };
+
+  const context = vm.createContext({
+    console, crypto, Date, Math, Number, String, Array, Object, Set, Map, JSON, RegExp, Error, URL, URLSearchParams, Intl,
+    setTimeout() {}, clearTimeout() {}, setInterval() {}, clearInterval() {},
+    requestAnimationFrame(fn) { if (typeof fn === 'function') fn(); },
+    localStorage: {
+      getItem: k => cache.has(k) ? cache.get(k) : null,
+      setItem: (k, v) => cache.set(k, String(v)),
+      removeItem: k => cache.delete(k)
+    },
+    document: docObj,
+    navigator: {},
+    location: locationObj,
+    confirm: () => true,
+    Chart: function Chart() { return { destroy() {}, resize() {}, update() {}, stop() {} }; }
+  });
+  context.window = context;
+  context.location = locationObj;
+  context.addEventListener = () => {};
+  context.toasts = toasts;
+  context.supabase = { createClient: () => ({}) };
+
+  vm.runInContext(source, context);
+  vm.runInContext(`
+    currentUser = 'demo_user';
+    showToast = (m, t) => window.toasts.push({ m, t });
+  `, context);
+
+  const cats = opts.categories || build2026CategoriesFixture();
+  const exps = opts.expenses || [
+    { id: 'e0a', date: '2026-03-02', item: '季度房租含押金', amount: 24000, categoryId: 1, categoryName: '房租', type: '刚性', budgetScope: 'personal' },
+    { id: 'e0b', date: '2026-06-05', item: '季度房租', amount: 18000, categoryId: 1, categoryName: '房租', type: '刚性', budgetScope: 'personal' },
+    { id: 'e0c', date: '2026-09-05', item: '季度房租', amount: 18000, categoryId: 1, categoryName: '房租', type: '刚性', budgetScope: 'personal' },
+    { id: 'e0d', date: '2026-02-14', item: '中端医疗保险', amount: 20000, categoryId: 5, categoryName: '保险_中端', type: '刚性', budgetScope: 'personal' },
+    { id: 'e1', date: '2026-11-10', item: '外食午饭', amount: 1100, categoryId: 9, categoryName: '餐饮_外食/卖', type: '弹性', budgetScope: 'personal' },
+    { id: 'e2', date: '2026-11-12', item: '买菜日用', amount: 3900, categoryId: 6, categoryName: '生活费', type: '日常', budgetScope: 'personal' },
+    { id: 'e3', date: '2026-11-15', item: '社保', amount: 2000, categoryId: 24, categoryName: '社保', type: '刚性', budgetScope: 'personal' },
+    { id: 'e4', date: '2026-11-18', item: '水电费', amount: 350, categoryId: 2, categoryName: '水电煤气话费物业费', type: '刚性', budgetScope: 'personal' },
+    { id: 'e5', date: '2026-11-20', item: '个体户账务', amount: 380, categoryId: 3, categoryName: '公司代账费', type: '刚性', budgetScope: 'business' }
+  ];
+  const incs = opts.incomes || [
+    { id: 'i1', date: '2026-11-28', item: '月度收入', type: '工资', amount: 25000 }
+  ];
+  const assetsData = opts.assets || [
+    { id: 'bank', typeId: 'liquid', name: '活期银行卡', value: 40000 },
+    { id: 'mmf', typeId: 'invest', name: '货币钱包', value: 15000 },
+    { id: 'fund', typeId: 'invest', name: '指数基金', value: 300000 }
+  ];
+  const reviewDataInit = opts.reviewData || {
+    version: 1,
+    budgetYears: {
+      '2026': { createdAt: '2026-01-01T00:00:00Z', original: cats, current: cats, history: [] }
+    },
+    months: {},
+    pending: [],
+    funds: {}
+  };
+
+  vm.runInContext(`
+    categories = ${JSON.stringify(cats)};
+    expenses = ${JSON.stringify(exps)};
+    incomes = ${JSON.stringify(incs)};
+    assets = ${JSON.stringify(assetsData)};
+    reviewData = ${JSON.stringify(reviewDataInit)};
+  `, context);
+
+  vm.runInContext(upgradeSource, context);
+
+  return {
+    run: s => vm.runInContext(s, context),
+    window: context,
+    byId,
+    cache,
+    toasts
+  };
+}
+
+test('upgrade.js: default monthly variable target is 8700 and migrates stale 6000/6500 caches while preserving custom targets', () => {
+  // 1. Fresh state defaults to 8700
+  const fresh = upgradeHarness();
+  fresh.run('window.renderDashboard()');
+  const overviewFresh = fresh.byId.get('upgOverviewCockpit').innerHTML;
+  assert.match(overviewFresh, /目标 ¥8,700/);
+  assert.match(overviewFresh, /2026 原年度预算 16 项月均/);
+
+  // 2. Stale legacy 6000 & 6500 caches (without varTargetVersion >= 2) auto-migrate to 8700
+  for (const staleVal of [6000, 6500]) {
+    const legacy = upgradeHarness({
+      storage: {
+        'finance_sbx_demo_user_prefs': JSON.stringify({ varMonthlyTarget: staleVal, capPreMove: staleVal })
+      }
+    });
+    legacy.run('window.renderDashboard()');
+    const html = legacy.byId.get('upgOverviewCockpit').innerHTML;
+    assert.match(html, /目标 ¥8,700/);
+    const migratedPrefs = JSON.parse(legacy.cache.get('finance_sbx_demo_user_prefs'));
+    assert.equal(migratedPrefs.varTargetVersion, 2);
+    assert.equal(migratedPrefs.varTargetMode, 'budget2026');
+    assert.equal(migratedPrefs.varMonthlyTarget, null);
+  }
+
+  // 3. Explicit custom target (e.g. 7200) is preserved across migration & modal application
+  const custom = upgradeHarness({
+    storage: {
+      'finance_sbx_demo_user_prefs': JSON.stringify({ varMonthlyTarget: 7200, capPreMove: 7200 })
+    }
+  });
+  custom.run('window.renderDashboard()');
+  assert.match(custom.byId.get('upgOverviewCockpit').innerHTML, /目标 ¥7,200/);
+  assert.match(custom.byId.get('upgOverviewCockpit').innerHTML, /自定义月度目标/);
+
+  // 4. Target modal shows 2026 default recommendation and excludes 6000/6500 preset cards
+  fresh.run('window.upgOpenVarTargetModal()');
+  const modalHtml = fresh.byId.get('upgVarTargetModal').innerHTML;
+  assert.match(modalHtml, /2026 原年度预算月均（默认推荐）/);
+  assert.match(modalHtml, /¥8,700\/月/);
+  assert.doesNotMatch(modalHtml, /2027 新计划精确加总|10-31 规划|6,500/);
+
+  // 5. Applying custom value updates cockpit and saves varTargetVersion: 2
+  fresh.run('window.upgApplyVarTarget(7500)');
+  assert.match(fresh.byId.get('upgOverviewCockpit').innerHTML, /目标 ¥7,500/);
+  const savedCustom = JSON.parse(fresh.cache.get('finance_sbx_demo_user_prefs'));
+  assert.equal(savedCustom.varTargetMode, 'custom');
+  assert.equal(savedCustom.varTargetVersion, 2);
+  assert.equal(savedCustom.varMonthlyTarget, 7500);
+});
+
+test('upgrade.js: dining benchmark aligns to 2026 budget (¥500/月) across 2026-11 review, auto-bleed, and AI prompt', () => {
+  const h = upgradeHarness({ reportMonth: '2026-11' });
+  h.run('window.renderReport()');
+  const reviewHtml = h.byId.get('upgDeepReviewPanel').innerHTML;
+  assert.match(reviewHtml, /比今年月均预算 ¥500 高出 ¥600\.00/);
+  assert.match(reviewHtml, /外食慢慢往今年月均预算 ¥500 靠拢/);
+  assert.match(reviewHtml, /2026预算\/月.*¥500/);
+  assert.doesNotMatch(reviewHtml, /明年每月 ¥600|2027目标|2027 新计划|¥6,500/);
+
+  // AI prompt modal uses 2026 budget ¥500/月
+  h.run(`window.upgOpenPromptModal('2026-11', '2026-11-01', '2026-11-30', '')`);
+  const promptText = h.byId.get('upgAiPromptText').value;
+  assert.match(promptText, /2026年预算 ¥500\/月/);
+  assert.doesNotMatch(promptText, /2027目标 ¥600/);
+
+  // Another month auto-bleed compares dynamically against 500
+  const autoH = upgradeHarness({
+    reportMonth: '2026-12',
+    expenses: [
+      { id: 'd1', date: '2026-12-01', item: '外卖', amount: 650, categoryId: 9, categoryName: '餐饮_外食/卖', type: '弹性', budgetScope: 'personal' }
+    ]
+  });
+  autoH.run('window.renderReport()');
+  const autoHtml = autoH.byId.get('upgDeepReviewPanel').innerHTML;
+  assert.match(autoHtml, /比今年月均预算 ¥500 高出 ¥150\.00/);
+  assert.doesNotMatch(autoHtml, /明年每月 ¥600/);
+});
+
+test('upgrade.js: checkup business notes align to 2026 budget (¥9,000 & ¥5,000) and 2027 builder folds after budgetList', () => {
+  const h = upgradeHarness();
+  h.run('window.renderBudgetCheckup()');
+  const checkupHtml = h.byId.get('upgThreeTrackCheckup').innerHTML;
+  assert.match(checkupHtml, /2026 年度预算 ¥6,000（月均 ¥500）/);
+  assert.match(checkupHtml, /2026 年度预算 ¥9,000\/年/);
+  assert.match(checkupHtml, /2026 年度预算 ¥5,000\/年/);
+  assert.doesNotMatch(checkupHtml, /2027 预计 ¥3,000|2027 建议控制在 ¥6,000|2027 建议控制在 ¥600/);
+
+  h.run('window.renderBudgetStatus()');
+  const builderEl = h.byId.get('upgBudget2027Builder');
+  assert.ok(builderEl);
+  assert.equal(builderEl.previousElementSibling.id, 'budgetList');
+  assert.match(builderEl.innerHTML, /<details class="upg-draft-2027-details" ontoggle=/);
+  assert.doesNotMatch(builderEl.innerHTML, /<details class="upg-draft-2027-details" open/);
+  assert.match(builderEl.innerHTML, /2027 预算草稿箱（待 12 月中旬敲定后启用）/);
+  assert.match(builderEl.innerHTML, /默认折叠 · 当前按 2026 预算执行/);
+});
+
+test('upgrade.js: cashflow calendar defaults to 8700, migrates stale 6000, syncs 2026 target, and derives recurring nodes dynamically', () => {
+  const h = upgradeHarness({
+    storage: {
+      'finance_sbx_demo_user_cashflow_sim': JSON.stringify({ livingBurn: 6000, newRentMonthly: 4000 })
+    }
+  });
+  h.run('window.renderAssets()');
+  const cfHtml = h.byId.get('upgCashflowCalendar').innerHTML;
+  assert.match(cfHtml, /月均基础生活消费扣除（元\/月）：<strong>¥8,700<\/strong>/);
+  assert.match(cfHtml, /🔗 同步 2026 月度目标/);
+  assert.match(cfHtml, /换房后预估月租（试算用，元\/月）/);
+  assert.doesNotMatch(cfHtml, /🔗 同步 2027 预算|2027 新租目标月租/);
+  // Dynamically inferred from authenticated ledger history
+  assert.match(cfHtml, /12-05 本期房租/);
+  assert.match(cfHtml, /02-14 中端保险续期/);
+  assert.match(cfHtml, /2027-03 旧押金退回 \+¥6,000/);
+
+  // Clicking sync pulls 2026 monthly target (8700)
+  h.run('window.upgUpdateCashflowSim({ livingBurn: 5500 })');
+  assert.match(h.byId.get('upgCashflowCalendar').innerHTML, /<strong>¥5,500<\/strong>/);
+  h.run('window.upgSyncCashflowLivingFromBudget()');
+  assert.match(h.byId.get('upgCashflowCalendar').innerHTML, /<strong>¥8,700<\/strong>/);
+});
+
+test('upgrade.js: v2 prefs omitting varTargetMode preserves positive varMonthlyTarget, dynamic dining & checkup year react live, and pre-hydration cashflow_sim does not lock stale sum', () => {
+  // 1. { varMonthlyTarget: 7200, varTargetVersion: 2 } without varTargetMode resolves to 7200 (custom)
+  const v2OmitMode = upgradeHarness({
+    storage: {
+      'finance_sbx_demo_user_prefs': JSON.stringify({ varMonthlyTarget: 7200, varTargetVersion: 2 })
+    }
+  });
+  v2OmitMode.run('window.renderDashboard()');
+  const v2Html = v2OmitMode.byId.get('upgOverviewCockpit').innerHTML;
+  assert.match(v2Html, /目标 ¥7,200/);
+  assert.match(v2Html, /自定义月度目标/);
+
+  // 2. Dynamic cat 9 budget edit (6000 -> 7200) updates 2026-11 dining comparison & action
+  const dynDining = upgradeHarness({ reportMonth: '2026-11' });
+  dynDining.run(`
+    categories.find(c => c.id === 9).yearly = 7200;
+    reviewData.budgetYears['2026'].current.find(c => c.id === 9).yearly = 7200;
+    window.renderReport();
+  `);
+  const dynReviewHtml = dynDining.byId.get('upgDeepReviewPanel').innerHTML;
+  assert.match(dynReviewHtml, /比今年月均预算 ¥600 高出 ¥500\.00/);
+  assert.match(dynReviewHtml, /外食慢慢往今年月均预算 ¥600 靠拢/);
+
+  // 3. Checkup year switch (2025) reflects 2025 年度预算 instead of hardcoded 2026
+  dynDining.run(`window.upgSetCheckupYear('2025')`);
+  const checkup2025Html = dynDining.byId.get('upgThreeTrackCheckup').innerHTML;
+  assert.match(checkup2025Html, /2025 年度预算/);
+  assert.doesNotMatch(checkup2025Html, /2026 年度预算/);
+
+  // 4. Pre-hydration cashflow_sim (categories.length < 24) does not lock 8200 once 24 categories hydrate
+  const preCats = build2026CategoriesFixture().slice(0, 22).map(c => c.id === 19 ? { ...c, yearly: 9000 } : c);
+  const preHydration = upgradeHarness({
+    categories: preCats,
+    reviewData: { version: 1, budgetYears: {}, months: {}, pending: [], funds: {} },
+    storage: {
+      'finance_sbx_demo_user_cashflow_sim': JSON.stringify({ livingBurn: 6000, newRentMonthly: 4000 })
+    }
+  });
+  preHydration.run('window.renderAssets()');
+  assert.match(preHydration.byId.get('upgCashflowCalendar').innerHTML, /<strong>¥8,200<\/strong>/);
+  const preCache = JSON.parse(preHydration.cache.get('finance_sbx_demo_user_cashflow_sim'));
+  assert.equal(preCache.livingBurn, 6000);
+  assert.equal(preCache.simVersion, undefined);
+
+  // Hydrate full 24 backup categories -> cashflow_sim now migrates and locks 8700
+  const fullCats = build2026CategoriesFixture();
+  preHydration.run(`
+    categories = ${JSON.stringify(fullCats)};
+    reviewData.budgetYears['2026'] = { createdAt: '2026-01-01T00:00:00Z', original: categories, current: categories, history: [] };
+    window.renderAssets();
+  `);
+  assert.match(preHydration.byId.get('upgCashflowCalendar').innerHTML, /<strong>¥8,700<\/strong>/);
+  const postCache = JSON.parse(preHydration.cache.get('finance_sbx_demo_user_cashflow_sim'));
+  assert.equal(postCache.livingBurn, 8700);
+  assert.equal(postCache.simVersion, 2);
+});
+
+test('public repository files contain zero hardcoded personal names, medical history, card digits, or private balances', () => {
+  const files = ['index.html', 'review.js', 'review.css', 'upgrade.js', 'upgrade.css'];
+  // Patterns constructed dynamically so the test file itself never embeds literal private identifiers
+  const forbidden = new RegExp([
+    ['\u738b', '\u6167'].join(''),
+    ['\u5c0f', '\u738b'].join(''),
+    ['Ja', 'son'].join(''),
+    ['\u4e73', '\u817a'].join(''),
+    ['\u80bf', '\u7624'].join(''),
+    ['\u95ee', '\u5b89'].join(''),
+    ['\u6d59', '\u4e00'].join(''),
+    ['\u5929', '\u5f18'].join(''),
+    ['\u5f18', '\u94b1\u5305'].join(''),
+    ['\u5f18', '\u8fd0\u5b9d'].join(''),
+    ['\u7eb3', '\u65af\u8fbe\u514b'].join(''),
+    ['47', '93'].join(''),
+    ['620', '303'].join(''),
+    ['788', '168'].join(''),
+    ['724', '859'].join(''),
+    ['334', '179'].join(''),
+    ['67', '598'].join('')
+  ].join('|'), 'i');
+  for (const name of files) {
+    const content = fs.readFileSync(__dirname + '/' + name, 'utf8');
+    const hit = content.match(forbidden);
+    assert.equal(hit, null, `Public file ${name} leaked private pattern: ${hit && hit[0]}`);
+  }
+});
