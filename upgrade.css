@@ -1821,7 +1821,7 @@ small, code, pre { font-size: var(--fs-xs); }
   }
   .upg-m4-card-table td[data-label="巡检状态"] { order: 10; }
   .upg-m4-card-table td[data-label="分组"] { grid-column: 1 / -1; order: 2; }
-  .upg-m4-card-table td[data-label="2026 实付"] { order: 3; }
+  .upg-m4-card-table td[data-label="实付"] { order: 3; }
   .upg-m4-card-table td[data-label="年化估算"] { order: 4; }
   .upg-m4-card-table td[data-label="明细"] { grid-column: 1 / -1; order: 11; border-bottom: none; padding-bottom: 0; }
   .upg-m4-card-table td[data-label="状态跟进"] { order: 10; border-bottom: none; padding-bottom: 0; }
@@ -2821,4 +2821,36 @@ small, code, pre { font-size: var(--fs-xs); }
   .upg-draft-2027-panel {
     padding: 12px 14px !important;
   }
+}
+
+/* 年度预算编辑表：手机上每个类目一张卡，金额各占一行，避免输入框压住文字 */
+.upg-budget-note-cell {
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.55;
+  max-width: 340px;
+  min-width: 160px;
+}
+.upg-m4-input-note {
+  width: 100%;
+  min-width: 200px;
+  padding: 6px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  font-size: 13px;
+  color: #334155;
+  background: #fff;
+}
+.upg-m4-input-note:focus {
+  outline: none;
+  border-color: #667eea;
+  box-shadow: 0 0 0 2px rgba(102, 126, 234, 0.14);
+}
+@media (max-width: 768px) {
+  .upg-draft-2027-body .upg-m4-card-table tr { grid-template-columns: minmax(0, 1fr) !important; }
+  .upg-draft-2027-body .upg-m4-card-table td { grid-column: 1 / -1 !important; }
+  .upg-draft-2027-body .upg-m4-card-table td[data-label="板块"] { display: none !important; }
+  .upg-draft-2027-body .upg-m4-input-sm { width: 120px; }
+  .upg-draft-2027-body .upg-m4-input-note { min-width: 0; width: 100%; }
+  .upg-budget-note-cell { min-width: 0; max-width: none; font-size: 12px; }
 }

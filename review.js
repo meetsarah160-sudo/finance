@@ -11,6 +11,18 @@ function rvBudget(year) {
     const version=rvState().budgetYears[String(year)];
     return version ? version.current : Number(year)===new Date().getFullYear() ? categories : null;
 }
+// 改全年金额时，让「每月金额」跟着保持一致：全年 = 每月 × 12 + 每年固定
+function rvSetYearly(c,amount){
+    if(c.monthly!=null&&Number(c.monthly)>0){
+        const fixed=rvCents(c.yearly)-rvCents(c.monthly)*12;
+        if(fixed<=0||rvCents(amount)<rvCents(c.monthly)*12)c.monthly=Math.floor(rvCents(amount)/12)/100;
+    }
+    c.yearly=amount;
+}
+// 当年预算里某个类目的全年金额；当年有独立版本时以版本为准
+function rvYearly(cat,year=new Date().getFullYear()){
+    const c=(rvBudget(year)||[]).find(c=>String(c.id)===String(cat.id));return Number((c||cat).yearly)||0;
+}
 function rvBudgetVersion(year, source=categories) {
     return {createdAt:new Date().toISOString(),original:rvCopy(source),current:rvCopy(source),history:[]};
 }
@@ -125,7 +137,7 @@ async function rvChangeBudget(year,id,amount,reason){
     }
     const v=d.budgetYears[year],c=v.current.find(c=>String(c.id)===String(id));if(!c)return;
     if(rvCents(c.yearly)===rvCents(amount))return;
-    v.history.push({at:new Date().toISOString(),categoryId:c.id,name:c.name,before:c.yearly,after:amount,reason:cleanText(reason,200)});c.yearly=amount;
+    v.history.push({at:new Date().toISOString(),categoryId:c.id,name:c.name,before:c.yearly,after:amount,reason:cleanText(reason,200)});rvSetYearly(c,amount);
     const next=Number(year)===new Date().getFullYear()?categories.map(c=>String(c.id)===String(id)?{...c,yearly:amount}:c):null;
     return rvSave(d,next);
 }
@@ -291,7 +303,10 @@ async function rvSaveGoals(next){
 }
 async function rvSaveCategories(next,reason){
     const d=rvCopy(rvState()),year=new Date().getFullYear();if(!d.budgetYears[year])d.budgetYears[year]=rvBudgetVersion(year);
-    const v=d.budgetYears[year],before=rvSum(v.current.map(c=>({amount:c.yearly}))),after=rvSum(next.map(c=>({amount:c.yearly})));
-    v.history.push({at:new Date().toISOString(),name:'类目结构',before,after,reason});v.current=rvCopy(next);
+    const v=d.budgetYears[year],before=rvSum(v.current.map(c=>({amount:c.yearly})));
+    // 已有类目保留该年度的金额与明细说明，只增减类目
+    const old=new Map(v.current.map(c=>[String(c.id),c]));
+    v.current=rvCopy(next).map(c=>{const o=old.get(String(c.id));return o?{...c,yearly:o.yearly,...(o.monthly!=null?{monthly:o.monthly}:{}),...(o.note?{note:o.note}:{})}:c;});
+    const after=rvSum(v.current.map(c=>({amount:c.yearly})));v.history.push({at:new Date().toISOString(),name:'类目结构',before,after,reason});
     const ok=await rvSave(d,next);if(ok){renderCategoryGrid();renderBudgetTip();}return ok;
 }

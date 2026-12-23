@@ -238,7 +238,12 @@
         }
 
         .tab:hover { background: white; }
-        .tab.active { background: var(--primary); color: white; }
+        .tab.active { background: white; color: #4c51bf; font-weight: 700; box-shadow: 0 0 0 2px rgba(255,255,255,0.55), 0 4px 12px rgba(0,0,0,0.18); }
+        .tab:not(.active) { background: rgba(255,255,255,0.18); color: white; }
+        .tab:not(.active):hover { background: rgba(255,255,255,0.3); }
+        .auth-restoring-msg { display: none; text-align: center; padding: 18px 0 8px; font-size: 15px; color: var(--gray-600); }
+        .is-restoring > :not(h1):not(.auth-restoring-msg) { display: none; }
+        .is-restoring > .auth-restoring-msg { display: block; }
 
         /* 主内容区 */
         .main-content {
@@ -3026,13 +3031,14 @@
         .scope-setting-label { grid-column:2 / -1; color:var(--gray-600); font-size:12px; }
         @media(max-width:600px) { .scope-budget-grid { grid-template-columns:1fr; } }
     </style>
-<link rel="stylesheet" href="review.css?v=20261203">
-<link rel="stylesheet" href="upgrade.css?v=20261203">
+<link rel="stylesheet" href="review.css?v=20261223">
+<link rel="stylesheet" href="upgrade.css?v=20261223">
 </head>
 <body>
     <!-- 登录页面 -->
     <div id="loginPage" class="login-container">
         <h1>💰 财务管理</h1>
+        <div class="auth-restoring-msg" role="status">⏳ 正在恢复登录，马上就好…</div>
         <p class="subtitle">云同步 · 多设备 · 数据分析</p>
         <div id="loginAuthNotice" class="hidden" style="margin-bottom: 16px; padding: 12px 14px; border-radius: 10px; font-size: 13px; line-height: 1.6; text-align: left;"></div>
         <input type="email" id="loginEmail" placeholder="邮箱" autocomplete="email">
@@ -3047,6 +3053,19 @@
         </div>
     </div>
 
+    <!-- 已登录过就先显示「正在恢复」，不闪登录框；失败或超时会自动换回登录框 -->
+    <script>
+        (function () {
+            try {
+                var saved = Object.keys(localStorage).some(function (k) { return /^sb-.+-auth-token$/.test(k) && localStorage.getItem(k); });
+                if (!saved || /error|recovery|access_token|token_hash|code=/.test(location.hash + location.search)) return;
+                var page = document.getElementById('loginPage');
+                page.classList.add('is-restoring');
+                setTimeout(function () { page.classList.remove('is-restoring'); }, 15000);
+            } catch (e) {}
+        })();
+    </script>
+
     <!-- 选择 profile 页面（登录后显示）-->
     <div id="profilePage" class="login-container hidden">
         <h1>👤 选择 Profile</h1>
@@ -3054,7 +3073,7 @@
         <div id="profileList" style="display: flex; flex-direction: column; gap: 8px; margin-bottom: 16px;"></div>
         <input type="text" id="newProfileName" placeholder="新建 profile 名称（如：弟弟）" style="margin-top: 8px;">
         <button class="login-btn" onclick="createProfile()" style="background: var(--success);">+ 新建 profile</button>
-        <button class="login-btn" onclick="logoutFromProfilePage()" style="margin-top: 10px; background: var(--gray-600);">退出登录</button>
+        <button class="login-btn" onclick="askLogout()" style="margin-top: 10px; background: var(--gray-600);">退出登录</button>
     </div>
 
     <!-- 注册页面（保留 DOM 但永久隐藏，保持向前兼容）-->
@@ -3085,7 +3104,7 @@
                     </div>
                 </div>
                 <button class="btn btn-outline btn-sm" onclick="syncData()">🔄 同步</button>
-                <button class="btn btn-danger btn-sm" onclick="logout()">退出</button>
+                <button class="btn btn-danger btn-sm" onclick="askLogout()">退出</button>
             </div>
         </div>
 
@@ -4144,7 +4163,7 @@
         function getTypeBudget(type) {
             const totalYearly = categories
                 .filter(c => c.type === type)
-                .reduce((sum, c) => sum + c.yearly, 0);
+                .reduce((sum, c) => sum + rvYearly(c), 0);
             return Math.floor(totalYearly / 12);
         }
 
@@ -4349,6 +4368,73 @@
             }
             if (trimmed === currentUser) return;
             await selectProfile(trimmed);
+        }
+
+        // 还没同步到云端的内容（清掉就找不回来了）
+        function hasUnsyncedLocalData() {
+            const keys = Object.keys(localStorage);
+            if (keys.some(k => k.startsWith('finance_pending_config_') && localStorage.getItem(k))) return true;
+            return keys.filter(k => k.startsWith('finance_expenses_')).some(k => {
+                const rows = safeParse(k, []);
+                return Array.isArray(rows) && rows.some(e => typeof e.id === 'number' || e.pending);
+            });
+        }
+
+        // 清掉这台设备上的账本副本和快照；复盘笔记、目标设置只存在本机，保留
+        async function clearLocalLedger() {
+            const kinds = ['categories', 'assets', 'asset_history', 'asset_types', 'expense_overrides', 'incomes', 'goals', 'bucket_map', 'review_data', 'expenses', 'recent_cats'];
+            Object.keys(localStorage)
+                .filter(k => kinds.some(kind => k.startsWith('finance_' + kind + '_')))
+                .forEach(k => localStorage.removeItem(k));
+            await new Promise(resolve => {
+                try {
+                    const req = indexedDB.open('finance_backups', 1);
+                    req.onupgradeneeded = e => {
+                        const store = e.target.result.createObjectStore('snapshots', { keyPath: 'id', autoIncrement: true });
+                        store.createIndex('ts', 'ts');
+                    };
+                    req.onerror = () => resolve();
+                    req.onsuccess = e => {
+                        const idb = e.target.result;
+                        const tx = idb.transaction('snapshots', 'readwrite');
+                        tx.objectStore('snapshots').clear();
+                        tx.oncomplete = tx.onerror = tx.onabort = () => { idb.close(); resolve(); };
+                    };
+                } catch { resolve(); }
+            });
+        }
+
+        function askLogout() {
+            document.getElementById('logoutModal')?.remove();
+            const unsynced = hasUnsyncedLocalData();
+            const modal = document.createElement('div');
+            modal.className = 'modal-overlay';
+            modal.id = 'logoutModal';
+            modal.innerHTML = `
+                <div class="modal" style="max-width: 420px;">
+                    <h3 style="margin-bottom: 10px;">退出登录</h3>
+                    <p style="font-size: 14px; line-height: 1.7; color: var(--gray-600); margin-bottom: 16px;">
+                        ${unsynced
+                            ? '⚠️ 有记录还没同步到云端，现在清掉就找不回来了。请先点「同步」，成功后再来清理。'
+                            : '自己的电脑或手机，直接退出就行。如果是别人的设备，请同时清掉这台设备上的账本副本和自动快照；云端数据不受影响。'}
+                    </p>
+                    <div style="display: flex; flex-direction: column; gap: 10px;">
+                        <button class="btn btn-primary" onclick="finishLogout(false)">只退出</button>
+                        ${unsynced ? '' : '<button class="btn btn-danger" onclick="finishLogout(true)">退出，并清掉这台设备上的账本</button>'}
+                        <button class="btn btn-outline" onclick="document.getElementById('logoutModal').remove()">取消</button>
+                    </div>
+                </div>`;
+            document.body.appendChild(modal);
+        }
+
+        async function finishLogout(clearLocal) {
+            document.querySelectorAll('#logoutModal button').forEach(b => { b.disabled = true; });
+            await configSyncQueue;
+            const canClear = clearLocal && !hasUnsyncedLocalData();
+            await logout();
+            if (canClear) await clearLocalLedger();
+            // 重新载入，页面里已显示的数字也一起清空
+            location.reload();
         }
 
         async function logout() {
@@ -5177,7 +5263,7 @@
                                     onclick="selectCategory(${Number(cat.id)})"
                                     style="border: 2px solid var(--primary); background: #f0f4ff;">
                                 <div class="name">${escapeHtml(cat.id)}. ${escapeHtml(cat.name)}</div>
-                                <div class="budget">全年 ${scopeMoney(cat.yearly)}</div>
+                                <div class="budget">全年 ${scopeMoney(rvYearly(cat))}</div>
                             </button>
                         `).join('')}
                     </div>
@@ -5206,7 +5292,7 @@
                             <button class="category-btn ${type === '刚性' ? 'rigid' : ''} ${selectedCategory === cat.id ? 'selected' : ''}"
                                     onclick="selectCategory(${Number(cat.id)})">
                                 <div class="name">${escapeHtml(cat.id)}. ${escapeHtml(cat.name)}</div>
-                                <div class="budget">全年 ${scopeMoney(cat.yearly)}</div>
+                                <div class="budget">全年 ${scopeMoney(rvYearly(cat))}</div>
                             </button>
                         `).join('')}
                     </div>
@@ -5789,7 +5875,7 @@ function renderBudgetCheckup() {
                 <div class="category-setting-item">
                     <span style="font-weight: 600;">${escapeHtml(cat.id)}</span>
                     <input type="text" value="${escapeHtml(cat.name)}" onchange="updateCategory(${index}, 'name', this.value)">
-                    <button class="text-button" onclick="switchPage('budget')" aria-label="前往预算页调整${escapeHtml(cat.name)}">全年 ${scopeMoney(cat.yearly)}</button>
+                    <button class="text-button" onclick="switchPage('budget')" aria-label="前往预算页调整${escapeHtml(cat.name)}">全年 ${scopeMoney(rvYearly(cat))}</button>
                     <select onchange="updateCategory(${index}, 'type', this.value)">
                         <option value="刚性" ${cat.type === '刚性' ? 'selected' : ''}>刚性</option>
                         <option value="日常" ${cat.type === '日常' ? 'selected' : ''}>日常</option>
@@ -9058,6 +9144,8 @@ function renderBudgetCheckup() {
                         'error'
                     );
                 }
+            } finally {
+                document.getElementById('loginPage')?.classList?.remove('is-restoring');
             }
         };
 
@@ -9351,8 +9439,8 @@ function renderBudgetCheckup() {
         }
     </script>
 
-    <script src="review.js?v=20261012.4"></script>
-    <script src="upgrade.js?v=20261203"></script>
+    <script src="review.js?v=20261223"></script>
+    <script src="upgrade.js?v=20261223"></script>
     <!-- 自动快照 Modal -->
     <div id="autoBackupModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.5);z-index:9999;align-items:center;justify-content:center;padding:20px;">
         <div style="background:white;border-radius:16px;padding:24px;width:100%;max-width:480px;max-height:80vh;display:flex;flex-direction:column;">

@@ -85,41 +85,117 @@
     return next;
   }
 
-  function upg2026BudgetCats() {
-    const b2026 = (typeof rvBudget === 'function') ? rvBudget(2026) : null;
-    if (Array.isArray(b2026) && b2026.length) return b2026;
-    return (typeof categories !== 'undefined' && Array.isArray(categories)) ? categories : [];
+  function upgCurYear() {
+    return Number(localDateString().slice(0, 4));
   }
 
-  function upgMonthlyVarTarget() {
+  // 取某一年的预算；该年没有单独版本时，用最近一年的版本
+  function upgBudgetForYear(year) {
+    const y = Number(year) || upgCurYear();
+    const own = typeof rvBudget === 'function' ? rvBudget(y) : null;
+    if (Array.isArray(own) && own.length) return { year: y, cats: own };
+    const years = typeof rvState === 'function'
+      ? Object.keys(rvState().budgetYears || {}).map(Number).filter(Number.isInteger).sort((m, n) => n - m)
+      : [];
+    const near = years.find(v => v <= y) ?? years[years.length - 1];
+    const cats = near != null ? rvBudget(near) : null;
+    if (Array.isArray(cats) && cats.length) return { year: near, cats };
+    return { year: y, cats: (typeof categories !== 'undefined' && Array.isArray(categories)) ? categories : [] };
+  }
+
+  // 类目预算 = 每月金额 × 12 + 每年固定金额；没有填每月金额的旧预算按全年 ÷ 12 参考
+  function upgCatSplit(c) {
+    const yearly = Number(c?.yearly) || 0;
+    if (c?.monthly == null) return { split: false, monthly: yearly / 12, fixed: 0, yearly };
+    const monthly = Math.max(0, Number(c.monthly) || 0);
+    return { split: true, monthly, fixed: Math.max(0, Math.round((yearly - monthly * 12) * 100) / 100), yearly };
+  }
+
+  function upgIsSplitBudget(cats) {
+    return (cats || []).some(c => c.monthly != null);
+  }
+
+  function upgIsVarCat(c) {
+    return ![1, 2, 3, 4, 5, 22, 23, 24].includes(Number(c.id));
+  }
+
+  function upgMonthlyVarTarget(year) {
     const p = upgGetPrefs();
     if (p.varTargetMode === 'budget2026' && p.varMonthlyTarget == null) {
-      return upgBudgetMonthlyVarRef();
+      return upgBudgetMonthlyVarRef(year);
     }
     const v = Number(p.varMonthlyTarget ?? p.capPreMove);
-    return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : upgBudgetMonthlyVarRef();
+    return Number.isFinite(v) && v > 0 ? Math.round(v * 100) / 100 : upgBudgetMonthlyVarRef(year);
   }
 
-  function upgBudgetMonthlyVarRef() {
-    const cats = upg2026BudgetCats();
-    const sum = cats
-      .filter(c => ![1, 2, 3, 4, 5, 22, 23, 24].includes(Number(c.id)))
-      .reduce((s, c) => s + (Number(c.yearly) || 0), 0);
-    return sum > 0 ? Math.round((sum / 12) * 100) / 100 : 8700;
+  function upgBudgetMonthlyVarRef(year) {
+    const { cats } = upgBudgetForYear(year);
+    const sum = cats.filter(upgIsVarCat).reduce((s, c) => s + upgCatSplit(c).monthly, 0);
+    return sum > 0 ? Math.round(sum * 100) / 100 : 8700;
   }
 
-  function upgDiningMonthlyRef() {
-    const cats = upg2026BudgetCats();
+  function upgDiningMonthlyRef(year) {
+    const { cats } = upgBudgetForYear(year);
     const cat9 = cats.find(c => Number(c.id) === 9);
-    const yearly = cat9 ? Number(cat9.yearly || 0) : 0;
-    return yearly > 0 ? Math.round((yearly / 12) * 100) / 100 : 500;
+    const m = cat9 ? upgCatSplit(cat9).monthly : 0;
+    return m > 0 ? Math.round(m * 100) / 100 : 500;
   }
 
-  function upgVarTargetSourceLabel(val) {
+  function upgVarTargetSourceLabel(val, year) {
     const v = Math.round(Number(val) || 0);
-    const ref2026 = Math.round(upgBudgetMonthlyVarRef());
-    if (Math.abs(v - ref2026) <= 1) return '2026 原年度预算 16 项月均';
+    const b = upgBudgetForYear(year);
+    if (Math.abs(v - Math.round(upgBudgetMonthlyVarRef(year))) <= 1) {
+      return upgIsSplitBudget(b.cats) ? `${b.year} 年预算里每月都花的项目` : `${b.year} 原年度预算 16 项月均`;
+    }
     return '自定义月度目标';
+  }
+
+  // 某个月「日常+弹性」和目标的对比。
+  // 预算分了「每月」和「每年固定」时，旅行、礼物这类按全年额度看，不拿去和每月目标比。
+  function upgVarCompare(ym) {
+    const yr = String(ym).slice(0, 4);
+    const { cats } = upgBudgetForYear(yr);
+    const split = upgIsSplitBudget(cats);
+    const target = upgMonthlyVarTarget(yr);
+    const rows = (typeof expenses !== 'undefined' ? expenses : []).filter(e =>
+      e.date && e.date.startsWith(yr) && e.date.slice(0, 7) <= ym && upgScope(e) === 'personal' && upgCatType(e) !== '刚性');
+    const plan = new Map(cats.map(c => [Number(c.id), upgCatSplit(c)]));
+    const byCat = new Map();
+    let total = 0;
+    for (const e of rows) {
+      const c = Math.round((Number(e.amount) || 0) * 100);
+      const m = e.date.slice(0, 7);
+      if (m === ym) total += c;
+      const id = Number(e.categoryId);
+      if (!byCat.has(id)) byCat.set(id, {});
+      byCat.get(id)[m] = (byCat.get(id)[m] || 0) + c;
+    }
+    let annualMonth = 0;
+    let annualYtd = 0;
+    if (split) {
+      for (const [id, months] of byCat) {
+        const p = plan.get(id);
+        if (!p || !p.split || p.fixed <= 0) continue;
+        const monthly = Math.round(p.monthly * 100);
+        let left = Math.round(p.fixed * 100);
+        for (const m of Object.keys(months).sort()) {
+          // 只有全年额度的类目全部算全年额度；两种都有的，超过每月金额的部分先用全年额度
+          const part = monthly <= 0 ? months[m] : Math.min(Math.max(0, months[m] - monthly), Math.max(0, left));
+          left -= part;
+          annualYtd += part;
+          if (m === ym) annualMonth += part;
+        }
+      }
+    }
+    const annualBudget = split ? cats.filter(upgIsVarCat).reduce((s, c) => s + upgCatSplit(c).fixed, 0) : 0;
+    return {
+      split, target,
+      total: total / 100,
+      counted: Math.round(total - annualMonth) / 100,
+      annualMonth: annualMonth / 100,
+      annualYtd: annualYtd / 100,
+      annualBudget: Math.round(annualBudget * 100) / 100
+    };
   }
 
   function upgRenderRigidSub(stats, fmtShortAmt) {
@@ -402,19 +478,21 @@
       if (bufEl) {
         const nextRent = upgInferNextRent();
         const rentReserve = nextRent.hasRent ? nextRent.amount : 0;
-        const afterRent = Math.round((liquidTotal - rentReserve) * 100) / 100;
-        const safeOk = afterRent >= 30000;
+        const cashNow = upgCashNow(liquidTotal);
+        const moved = Math.abs(cashNow.now - liquidTotal) >= 1;
+        const afterRent = Math.round((cashNow.now - rentReserve) * 100) / 100;
+        const safeOk = afterRent >= UPG_CASH_SAFE;
         const mmfNote = liq.hasMmf
           ? `<span class="upg-hero-buf-detail">（<span class="upg-nowrap">活期 ¥${upgMoney(bank, 0)}</span> · <span class="upg-nowrap">含${escapeHtml(liq.mmfName)} ¥${upgMoney(mmf)}</span>）</span>`
           : '';
         const rentTag = rentReserve > 0
           ? `<span class="upg-tag ${safeOk ? 'upg-tag-green' : 'upg-tag-orange'}">付${escapeHtml(nextRent.date.slice(5))}房租后 ¥${upgMoney(afterRent)}</span>`
-          : `<span class="upg-tag ${safeOk ? 'upg-tag-green' : 'upg-tag-orange'}">可用备用金 ¥${upgMoney(liquidTotal)}</span>`;
+          : `<span class="upg-tag ${safeOk ? 'upg-tag-green' : 'upg-tag-orange'}">可用备用金 ¥${upgMoney(cashNow.now)}</span>`;
         bufEl.innerHTML = `
           <div class="upg-hero-buffer-inner">
             <div class="upg-hero-buffer-main">
-              <span>🛡️ <strong class="upg-nowrap">流动资金 ¥${upgMoney(liquidTotal)}</strong></span>
-              ${mmfNote}
+              <span>🛡️ <strong class="upg-nowrap">流动资金${moved ? '约' : ''} ¥${upgMoney(cashNow.now)}</strong></span>
+              ${moved ? `<span class="upg-hero-buf-detail">（${escapeHtml(cashNow.regDate.slice(5))} 登记 ¥${upgMoney(liquidTotal, 0)}，减去之后记的账）</span>` : mmfNote}
             </div>
             <div class="upg-hero-buffer-actions">
               ${rentTag}
@@ -478,7 +556,8 @@
     const ym = upgSelectedMonth;
     const yr = ym.slice(0, 4);
     const prefs = upgGetPrefs();
-    const cap = upgMonthlyVarTarget();
+    const cmp = upgVarCompare(ym);
+    const cap = cmp.target;
 
     const monthExps = expenses.filter(e => e.date.startsWith(ym));
     const monthIncs = (typeof incomes !== 'undefined' ? incomes : []).filter(i => i.date.startsWith(ym));
@@ -492,7 +571,7 @@
       else perVar += e.amount;
     }
 
-    const controlledSpent = perVar;
+    const controlledSpent = cmp.split ? cmp.counted : perVar;
     const left = cap - controlledSpent;
     const pct = cap > 0 ? Math.min(100, (controlledSpent / cap) * 100) : 0;
     const barCls = left < 0 ? 'over' : pct >= 85 ? 'warn' : 'ok';
@@ -509,7 +588,8 @@
     const monthIncSum = monthIncs.reduce((s, i) => s + i.amount, 0);
     const monthTotalExp = perVar + perRigid + bizTotal;
     const monthNet = monthIncSum - monthTotalExp;
-    const targetSrc = upgVarTargetSourceLabel(cap);
+    const targetSrc = upgVarTargetSourceLabel(cap, yr);
+    const rigidBudget = upgBudgetForYear(yr).cats.filter(c => [1, 2, 4, 5, 23, 24].includes(Number(c.id))).reduce((s, c) => s + (Number(c.yearly) || 0), 0);
 
     const activeRems = upgGetActiveReminders();
     const remHtml = activeRems.map(r => {
@@ -547,17 +627,21 @@
         <div class="upg-cockpit-stack">
           <div class="upg-subcard">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:6px; flex-wrap:wrap;">
-              <span style="font-size:14px; font-weight:600; color:#4a5568;">🌿 ${ym.replace('-', '年')}月 · 个人日常 + 弹性（可变支出）</span>
+              <span style="font-size:14px; font-weight:600; color:#4a5568;">🌿 ${ym.replace('-', '年')}月 · ${cmp.split ? '每月都花的日常 + 弹性' : '个人日常 + 弹性（可变支出）'}</span>
               ${tagHtml}
             </div>
             <div class="upg-big-num">¥${upgMoney(controlledSpent)} <span style="font-size:14px; font-weight:500; color:#718096;">/ 目标 ¥${upgMoney(cap, 0)}</span></div>
             <div class="upg-bar"><div class="upg-bar-fill ${barCls}" style="width:${pct.toFixed(1)}%"></div></div>
             <div style="display:flex; justify-content:space-between; font-size:12px; color:#718096; flex-wrap:wrap; gap:6px;">
-              <span>已用 ${pct.toFixed(1)}%（记账页「日常+弹性」16项 · 当前按${escapeHtml(targetSrc)}）</span>
+              <span>已用 ${pct.toFixed(1)}%（${cmp.split ? '' : '记账页「日常+弹性」16项 · '}当前按${escapeHtml(targetSrc)}）</span>
               <span><span class="upg-nowrap">本月总支出 ¥${upgMoney(monthTotalExp)}</span> · <span class="upg-nowrap">收入 ¥${upgMoney(monthIncSum)}</span> · <span class="upg-nowrap">结余 <strong style="color:${monthNet >= 0 ? '#0f6e56' : '#c53030'};">${upgFmtCurrency(monthNet, 2, true)}</strong></span></span>
             </div>
+            ${cmp.split ? `<div style="margin-top:8px; padding-top:8px; border-top:1px dashed #dce1ef; font-size:12px; color:#4a5568; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
+              <span>📦 按全年额度看的（旅行、礼物、衣服等）：本月 <strong>¥${upgMoney(cmp.annualMonth)}</strong></span>
+              <span>今年已用 <strong style="color:${cmp.annualYtd > cmp.annualBudget ? '#c53030' : '#2d3748'};">¥${upgMoney(cmp.annualYtd, 0)}</strong> / ¥${upgMoney(cmp.annualBudget, 0)}</span>
+            </div>` : ''}
             <div style="margin-top:8px; padding-top:8px; border-top:1px dashed #dce1ef; font-size:12px; color:#4a5568; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px;">
-              <span>🏛️ 本月刚性：<strong>¥${upgMoney(perRigid)}</strong>（${yr}刚性月均 ¥${upgMoney(yearRigidAll / 12, 0)}）</span>
+              <span>🏛️ 本月刚性：<strong>¥${upgMoney(perRigid)}</strong>（${yr} 年已付 ¥${upgMoney(yearRigidAll, 0)} / 预算 ¥${upgMoney(rigidBudget, 0)}）</span>
               <span>🚀 本月创业：<strong>¥${upgMoney(bizTotal)}</strong></span>
             </div>
           </div>
@@ -587,16 +671,19 @@
   };
 
   window.upgOpenVarTargetModal = function () {
-    const cur = upgMonthlyVarTarget();
-    const ref2026 = upgBudgetMonthlyVarRef();
+    const yr = String(upgSelectedMonth || localDateString()).slice(0, 4);
+    const cur = upgMonthlyVarTarget(yr);
+    const ref2026 = upgBudgetMonthlyVarRef(yr);
     const ref2026Year = Math.round(ref2026 * 12);
+    const refBudget = upgBudgetForYear(yr);
+    const refSplit = upgIsSplitBudget(refBudget.cats);
     document.getElementById('upgVarTargetModal')?.remove();
     const opts = [
       {
         val: Math.round(ref2026),
         mode: 'budget2026',
-        title: '2026 原年度预算月均（默认推荐）',
-        sub: `当前账本 16 项日常+弹性年度预算合计 ¥${upgMoney(ref2026Year, 0)} ÷ 12`
+        title: refSplit ? `按 ${refBudget.year} 年预算（默认推荐）` : `${refBudget.year} 原年度预算月均（默认推荐）`,
+        sub: refSplit ? '每月都花的日常+弹性项目合计；旅行、礼物、衣服等按全年额度另外看' : `当前账本 16 项日常+弹性年度预算合计 ¥${upgMoney(ref2026Year, 0)} ÷ 12`
       }
     ];
     const modal = document.createElement('div');
@@ -641,7 +728,8 @@
       if (typeof showToast === 'function') showToast('请输入大于等于 500 的月度目标金额', 'error');
       return;
     }
-    const ref2026 = Math.round(upgBudgetMonthlyVarRef());
+    const yr = String(upgSelectedMonth || localDateString()).slice(0, 4);
+    const ref2026 = Math.round(upgBudgetMonthlyVarRef(yr));
     const resolvedMode = mode === 'budget2026' || Math.abs(num - ref2026) <= 1 ? 'budget2026' : 'custom';
     upgSavePrefs({
       varMonthlyTarget: resolvedMode === 'budget2026' ? null : num,
@@ -655,7 +743,7 @@
     if (typeof renderThreeTrackCheckup === 'function') renderThreeTrackCheckup();
     if (typeof renderDeepReviewPanel === 'function') renderDeepReviewPanel();
     if (typeof showToast === 'function') {
-      showToast(`已将个人「日常+弹性」月度目标更新为 ¥${upgMoney(num, 0)}（${upgVarTargetSourceLabel(num)}）`, 'success');
+      showToast(`已将个人「日常+弹性」月度目标更新为 ¥${upgMoney(num, 0)}（${upgVarTargetSourceLabel(num, yr)}）`, 'success');
     }
   };
 
@@ -1132,6 +1220,8 @@
       return {
         ...c,
         yearly: m ? Number(m.yearly) : 0,
+        monthly: m && m.monthly != null ? Number(m.monthly) : null,
+        note: m && m.note ? String(m.note) : '',
         hasBudgetYear: !!bList,
         isMissingInBudgetYear: !m
       };
@@ -1388,11 +1478,15 @@
     document.getElementById('upgCheckupBundles')?.remove();
     const availYears = typeof rvYears === 'function' ? rvYears() : [Number(localDateString().slice(0, 4))];
     if (!upgCheckupYear || !availYears.includes(Number(upgCheckupYear))) {
-      upgCheckupYear = String(availYears.includes(2026) ? 2026 : availYears[0]);
+      const curY = upgCurYear();
+      const hasCur = expenses.some(e => e.date && e.date.startsWith(String(curY)));
+      const lastY = Number(upgLatestActiveMonth().slice(0, 4));
+      upgCheckupYear = String(hasCur || !availYears.includes(lastY) ? curY : lastY);
     }
     const data = upgComputeThreeTrackData(upgCheckupYear);
     const t = data.totals;
     const latestYM = data.latestYM;
+    const latestCmp = upgVarCompare(latestYM);
 
     // 11月（或最新活跃月）个人日常+弹性汇总（100%对齐记账页16项）
     const latestVarExclMed = (data.track1.reduce((s, r) => s + r.latestAmt, 0) +
@@ -1432,6 +1526,10 @@
         strongs[0].textContent = `¥${upgMoney(mergedBudgetTotal)}`;
         strongs[1].textContent = `¥${upgMoney(yrTotalSpent)}`;
         strongs[2].textContent = `¥${upgMoney(Math.abs(mergedBudgetTotal - yrTotalSpent))}`;
+        const label = strongs[2].parentElement?.querySelector?.('p');
+        if (label) label.textContent = yrTotalSpent > mergedBudgetTotal ? '超出年度预算' : '年度剩余';
+        const head = ovCard.querySelector('h3');
+        if (head) head.textContent = Number(data.year) === upgCurYear() ? `${data.year} 年 · 截至 ${localDateString()}` : `${data.year} 年 · 全年`;
       }
       const oldNaive = ovCard.nextElementSibling;
       if (oldNaive && oldNaive.classList.contains('rv-section') && !oldNaive.id) {
@@ -1521,13 +1619,13 @@
         <div class="upg-nov-banner">
           <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:6px;">
             <strong>📋 近期消费变化对照（${escapeHtml(latestYM)} 对比之前月份）</strong>
-            ${latestFullVar <= upgMonthlyVarTarget() ? `<span class="upg-tag upg-tag-green">日常+弹性在 ¥${upgMoney(upgMonthlyVarTarget(), 0)} 目标内</span>` : `<span class="upg-tag upg-tag-red">⚠️ 本月日常+弹性超过 ¥${upgMoney(upgMonthlyVarTarget(), 0)} 目标</span>`}
+            ${latestCmp.counted <= latestCmp.target ? `<span class="upg-tag upg-tag-green">日常+弹性在 ¥${upgMoney(latestCmp.target, 0)} 目标内</span>` : `<span class="upg-tag upg-tag-red">⚠️ 本月日常+弹性超过 ¥${upgMoney(latestCmp.target, 0)} 目标</span>`}
           </div>
           <div class="upg-inflection-grid">
             <div class="upg-inflection-card">
               <div class="upg-inflection-lbl">🎯 日常+弹性合计</div>
               <div class="upg-inflection-val">¥${upgMoney(latestFullVar)}</div>
-              <div class="upg-inflection-sub">不含就医为 <span class="upg-nowrap">¥${upgMoney(latestVarExclMed)}</span> · ${latestFullVar <= upgMonthlyVarTarget() ? `在 <span class="upg-nowrap">¥${upgMoney(upgMonthlyVarTarget(), 0)}</span> 目标内` : `超出 <span class="upg-nowrap">¥${upgMoney(upgMonthlyVarTarget(), 0)}</span> 目标`}</div>
+              <div class="upg-inflection-sub">不含就医为 <span class="upg-nowrap">¥${upgMoney(latestVarExclMed)}</span> · ${latestCmp.counted <= latestCmp.target ? `在 <span class="upg-nowrap">¥${upgMoney(latestCmp.target, 0)}</span> 目标内` : `超出 <span class="upg-nowrap">¥${upgMoney(latestCmp.target, 0)}</span> 目标`}</div>
             </div>
             <div class="upg-inflection-card">
               <div class="upg-inflection-lbl">🎁 人情礼物合计</div>
@@ -1734,8 +1832,16 @@
     const year = typeof scopeBudgetYear !== 'undefined' ? scopeBudgetYear : new Date().getFullYear();
     const merged = upgMergedBudgetCats(year);
     const hasYearBudget = merged.some(c => c.hasBudgetYear);
+    const hasAnyNote = hasYearBudget && merged.some(c => c.note || c.monthly != null);
+    const thead = host.querySelector('.rv-table thead');
     const tbody = host.querySelector('.rv-table tbody');
     if (!tbody) return;
+
+    if (thead) {
+      thead.innerHTML = hasAnyNote
+        ? '<tr><th>类目</th><th>年度预算</th><th>明细 / 怎么定的</th><th>净付款</th><th>年度剩余</th></tr>'
+        : '<tr><th>类目</th><th>年度预算</th><th>净付款</th><th>年度剩余</th></tr>';
+    }
 
     tbody.innerHTML = merged.map(c => {
       const catRows = expenses.filter(e => e.date && e.date.startsWith(String(year)) && Number(e.categoryId) === Number(c.id));
@@ -1746,6 +1852,12 @@
         : c.isMissingInBudgetYear
           ? '<span class="upg-tag upg-tag-purple">年度预算未设</span>'
           : (typeof scopeMoney === 'function' ? scopeMoney(c.yearly) : `¥${upgMoney(c.yearly)}`);
+      const sp = upgCatSplit(c);
+      const splitHint = hasYearBudget && sp.split
+        ? (sp.monthly > 0
+            ? `<div class="upg-row-sub">每月 ¥${upgMoney(sp.monthly, 0)} × 12${sp.fixed > 0 ? ` + 每年 ¥${upgMoney(sp.fixed, 0)}` : ''}</div>`
+            : (Number(c.yearly) > 0 ? '<div class="upg-row-sub">每年固定</div>' : ''))
+        : '';
       const remCell = !hasYearBudget
         ? '—'
         : c.isMissingInBudgetYear
@@ -1758,9 +1870,13 @@
         const bAmt = Math.round(upgSumExpensesCents(catRows.filter(e => upgScope(e) === 'business'))) / 100;
         if (bAmt > 0) scopeHint = `<div class="upg-row-sub">个人 ¥${upgMoney(pAmt)} · 创业单笔覆盖 ¥${upgMoney(bAmt)}</div>`;
       }
+      const noteCell = hasAnyNote
+        ? `<td class="upg-budget-note-cell">${c.note ? escapeHtml(c.note) : '<span style="color:#a0aec0;">—</span>'}</td>`
+        : '';
       return `<tr>
         <td><button class="text-button" onclick="rvCategoryRecords(${Number(c.id)},${year})">${escapeHtml(c.name)}</button>${scopeHint}</td>
-        <td>${budgetCell}</td>
+        <td>${budgetCell}${splitHint}</td>
+        ${noteCell}
         <td>${typeof scopeMoney === 'function' ? scopeMoney(amount) : '¥' + upgMoney(amount)}</td>
         <td>${remCell}</td>
       </tr>`;
@@ -1970,7 +2086,8 @@
       const leakSum = Math.round(upgSumExpensesCents(stats.leakRows)) / 100;
       actions.push(`抽空检查并关掉本月发现的 ${stats.leakRows.length} 笔自动扣费/滞纳项（共 ¥${upgMoney(leakSum)}，比如 ${stats.leakRows[0].item}）。`);
     }
-    const diningRef = upgDiningMonthlyRef();
+    const actYear = stats.exps?.[0]?.date ? stats.exps[0].date.slice(0, 4) : upgCurYear();
+    const diningRef = upgDiningMonthlyRef(actYear);
     if (stats.habits.dining.amount > diningRef) {
       actions.push(`本月外食外卖花了 ¥${upgMoney(stats.habits.dining.amount)}（${stats.habits.dining.count} 笔），比今年月均预算 ¥${upgMoney(diningRef, 0)} 高出 ¥${upgMoney(stats.habits.dining.amount - diningRef)}，下个月外食慢慢往今年月均预算 ¥${upgMoney(diningRef, 0)} 靠拢。`);
     }
@@ -1988,7 +2105,7 @@
       actions.push(`扣掉下期房租后手头备用金剩 ¥${upgMoney(afterRentBuffer)}（低于 3 万），先暂缓买大件、补足现金，尽量不动${investName}。`);
     }
     if (actions.length < 3) {
-      const varTarget = upgMonthlyVarTarget();
+      const varTarget = upgMonthlyVarTarget(actYear);
       const defaults = [
         `守好${investName}尽量不动，同时手里常备 3–5 万流动资金用来应急和付房租。`,
         `每月个人日常+弹性尽量控制在 ¥${upgMoney(varTarget, 0)} 目标以内，结余优先留给大额固定支出。`,
@@ -2011,12 +2128,18 @@
 
     const nw = typeof assetTotals === 'function' ? assetTotals().net : 0;
     const liq = upgGetLiquidStats();
+    const cashNow = upgCashNow(liq.total);
     const lent = (typeof assets !== 'undefined' ? assets : []).filter(a => a.id === 'lent' || a.typeId === 'receivable').reduce((s, a) => s + (Number(a.value) || 0), 0);
     const primaryInvest = upgPrimaryInvestAsset();
     const nextRent = upgInferNextRent();
-    const afterRent = Math.round((liq.total - (nextRent.hasRent ? nextRent.amount : 0)) * 100) / 100;
-    const varTarget = upgMonthlyVarTarget();
-    const diningRef = upgDiningMonthlyRef();
+    const afterRent = Math.round((cashNow.now - (nextRent.hasRent ? nextRent.amount : 0)) * 100) / 100;
+    const varTarget = upgMonthlyVarTarget(yrStr);
+    const diningRef = upgDiningMonthlyRef(yrStr);
+    const refYear = upgBudgetForYear(yrStr).year;
+    const pCmp = /^\d{4}-\d{2}$/.test(String(periodKey || '')) ? upgVarCompare(periodKey) : null;
+    const varNote = pCmp && pCmp.split
+      ? `其中每月都花的 ¥${upgMoney(pCmp.counted)}，对比每月 ¥${upgMoney(varTarget, 0)} 目标；旅行、礼物等按全年额度看的 ¥${upgMoney(pCmp.annualMonth)}，今年已用 ¥${upgMoney(pCmp.annualYtd, 0)} / ¥${upgMoney(pCmp.annualBudget, 0)}`
+      : `对比当前每月 ¥${upgMoney(varTarget, 0)} 目标`;
 
     const scopeName = scopeFilter === 'personal' ? '仅个人' : scopeFilter === 'business' ? '仅创业' : '全部账本';
     const top8Lines = stats.top8.length
@@ -2040,14 +2163,14 @@
 
     const mmfPart = liq.hasMmf ? `活期 ¥${upgMoney(liq.bank)} · 含${liq.mmfName} ¥${upgMoney(liq.mmf)}` : `活期 ¥${upgMoney(liq.bank)}`;
     const rentPart = nextRent.hasRent ? `，付完 ${nextRent.date.slice(5)} ¥${upgMoney(nextRent.amount, 0)} 房租后余 ¥${upgMoney(afterRent)}` : '';
-    const liquidLine = `- 流动资金：¥${upgMoney(liq.total)}（${mmfPart}${rentPart}）`;
+    const liquidLine = `- 流动资金：约 ¥${upgMoney(cashNow.now)}（${cashNow.regDate ? `${cashNow.regDate} 登记：` : ''}${mmfPart}${rentPart}）`;
 
     const summaryStr = [
       `请帮我看看我在【${periodKey}】（范围：${scopeName}，时间 ${start} ~ ${end}）的真实记账数据，用平实直白的话给我复盘一下，并结合我的长期存钱目标提几点具体建议：`,
       ``,
       `一、两大板块支出与收入汇总`,
       `- 期间总支出：¥${upgMoney(stats.totalExp)}（${stats.count} 笔）`,
-      `- 个人日常+弹性（可变支出）：¥${upgMoney(stats.controlled)}（对比当前每月 ¥${upgMoney(varTarget, 0)} 目标）`,
+      `- 个人日常+弹性（可变支出）：¥${upgMoney(stats.controlled)}（${varNote}）`,
       `- 个人刚性固定：¥${upgMoney(stats.personalRigidFixed)}（房租 ¥${upgMoney(stats.rent)} · 水电通信 ¥${upgMoney(stats.util)} · 社保 ¥${upgMoney(stats.social)} · 商保 ¥${upgMoney(stats.ins)}${stats.carLoan > 0 ? ` · 车贷 ¥${upgMoney(stats.carLoan)}` : ''}）`,
       `- 创业支出：¥${upgMoney(stats.biz)}`,
       scopeFilter
@@ -2057,7 +2180,7 @@
       ``,
       `二、常见消费习惯（个人）`,
       `- 咖啡奶茶：${stats.habits.coffee.count} 笔 ¥${upgMoney(stats.habits.coffee.amount)}（${yrStr}年${yrBench.rangeLabel} ${yrBench.coffee.avgCount.toFixed(2)}笔 / ¥${upgMoney(yrBench.coffee.avgAmt)}）`,
-      `- 外食外卖：${stats.habits.dining.count} 笔 ¥${upgMoney(stats.habits.dining.amount)}（${yrStr}年${yrBench.rangeLabel} ${yrBench.dining.avgCount.toFixed(2)}笔 / ¥${upgMoney(yrBench.dining.avgAmt)}，2026年预算 ¥${upgMoney(diningRef, 0)}/月）`,
+      `- 外食外卖：${stats.habits.dining.count} 笔 ¥${upgMoney(stats.habits.dining.amount)}（${yrStr}年${yrBench.rangeLabel} ${yrBench.dining.avgCount.toFixed(2)}笔 / ¥${upgMoney(yrBench.dining.avgAmt)}，${refYear}年预算 ¥${upgMoney(diningRef, 0)}/月）`,
       `- 打车网约车：${stats.habits.taxi.count} 笔 ¥${upgMoney(stats.habits.taxi.amount)}（${yrStr}年${yrBench.rangeLabel} ${yrBench.taxi.avgCount.toFixed(2)}笔 / ¥${upgMoney(yrBench.taxi.avgAmt)}）`,
       `- 人情礼物合计：${stats.habits.gifts.count} 笔 ¥${upgMoney(stats.habits.gifts.amount)}（${yrStr}年${yrBench.rangeLabel} ¥${upgMoney(yrBench.gifts.avgAmt)}）`,
       ``,
@@ -2190,8 +2313,8 @@
       isWarn = true;
     } else {
       const ongoingNote = hasCurrentUnrecorded ? `，${Number(todayYM.slice(5, 7))}月暂未入账` : '';
-      text = `截至 ${expRangeLabel}（${expRows.length}笔${ongoingNote}）· 按约定未新增收入即无进账`;
-      shortBadge = `截至 ${expRangeLabel}${ongoingNote}`;
+      text = !expRows.length ? '还没有记录' : `截至 ${expRangeLabel}（${expRows.length}笔${ongoingNote}）· 按约定未新增收入即无进账`;
+      shortBadge = expRows.length ? `截至 ${expRangeLabel}${ongoingNote}` : '还没有记录';
       isWarn = missingClosedExp.length > 0;
     }
 
@@ -2360,14 +2483,14 @@
 
   window.upgOpenAnnualReviewFromYearly = function () {
     const yrEl = document.getElementById('yearSelect');
-    const chosenYr = (yrEl && yrEl.value) ? String(yrEl.value) : '2026';
+    const chosenYr = (yrEl && yrEl.value) ? String(yrEl.value) : String(upgCurYear());
     if (typeof switchAnalysisTab === 'function') switchAnalysisTab('report');
     window.upgSetReportYear(chosenYr);
   };
 
   function renderAnnualDeepReview(panel, yearStr, range, scope, savedNote) {
     const allYears = Array.from(new Set([
-      2026, 2025, 2024, 2023,
+      upgCurYear(), 2023,
       ...(typeof rvYears === 'function' ? rvYears() : [])
     ])).sort((a, b) => b - a).map(String);
 
@@ -2415,7 +2538,10 @@
           ? `同月份(${yr.coverage.expRangeLabel})结余率 ${yr.matchedSavingRate !== null ? yr.matchedSavingRate.toFixed(1) + '%' : '—'} · 全年差额 ${upgFmtCurrency(yr.recordedNet, 2, true)}`
           : `储蓄率 ${yr.matchedSavingRate !== null ? yr.matchedSavingRate.toFixed(1) + '%' : '—'}`;
 
-    const varTarget = upgMonthlyVarTarget();
+    const varTarget = upgMonthlyVarTarget(activeYear);
+    const yearBudget = upgBudgetForYear(activeYear);
+    const yearSplit = upgIsSplitBudget(yearBudget.cats);
+    const yearVarBudget = yearBudget.cats.filter(upgIsVarCat).reduce((s, c) => s + (Number(c.yearly) || 0), 0);
     const rigidSubHtml = upgRenderRigidSub(yr.stats, fmtShortAmt);
 
     const scopeBannerHtml = isScoped
@@ -2449,7 +2575,7 @@
           <div class="upg-review-kpi">
             <div class="upg-review-kpi-label">个人日常 + 弹性（可变）</div>
             <div class="upg-review-kpi-val">¥${upgMoney(yr.stats.controlled)}</div>
-            <div class="upg-review-kpi-sub">月均 ¥${upgMoney(yr.activeMonthlyAvgCtrl)}/月（对比 ¥${upgMoney(varTarget, 0)} 目标）</div>
+            <div class="upg-review-kpi-sub">月均 ¥${upgMoney(yr.activeMonthlyAvgCtrl)}/月（${yearSplit ? `全年预算 ¥${upgMoney(yearVarBudget, 0)}` : `对比 ¥${upgMoney(varTarget, 0)} 目标`}）</div>
           </div>
           <div class="upg-review-kpi">
             <div class="upg-review-kpi-label">个人刚性固定（6项）</div>
@@ -2478,8 +2604,8 @@
       <div class="upg-panel">
         <div class="upg-head">
           <div>
-            <div class="upg-title">📅 2023–2026 四年收支对比（点年份可切换详单）</div>
-            <div class="upg-sub">如实区分 2023（收入仅 4 个月）、2025（支出仅 1–10 月，按 10 个月算月均）和 2026（截至 11 月）</div>
+            <div class="upg-title">📅 2023–${upgCurYear()} 年收支对比（点年份可切换详单）</div>
+            <div class="upg-sub">如实区分 2023（收入仅 4 个月）和 2025（支出仅 1–10 月，按 10 个月算月均）；${upgCurYear()} 年截至 ${upgLatestActiveMonth().startsWith(String(upgCurYear())) ? Number(upgLatestActiveMonth().slice(5)) + ' 月' : '目前还没有记录'}</div>
           </div>
         </div>
         <div class="rv-table-wrap">
@@ -2531,7 +2657,7 @@
       <div class="upg-grid-2">
         <div class="upg-review-section">
           <h4>📈 ${escapeHtml(activeYear)} 年 12 个月支出变化（缺失月标「未记录」）</h4>
-          <div class="upg-sub" style="margin-bottom:6px;">绿柱：日常+弹性 ≤¥${upgMoney(varTarget, 0)} · 紫柱：日常+弹性 · 浅蓝顶层：刚性固定（房租/水电通信/社保/保险/车贷）</div>
+          <div class="upg-sub" style="margin-bottom:6px;">绿柱：${yearSplit ? '每月都花的项目' : '日常+弹性'} ≤¥${upgMoney(varTarget, 0)} · 紫柱：日常+弹性 · 浅蓝顶层：刚性固定（房租/水电通信/社保/保险/车贷）</div>
           <div class="upg-year-months-grid">
             ${yr.months12.map(m => {
               if (m.isMissingClosed || (!m.hasExp && !m.isFuture && activeYear === '2025')) {
@@ -2553,7 +2679,7 @@
               const totH = Math.max(8, Math.round((m.totalExp / maxMonthExp) * 100));
               const rigidH = m.totalExp > 0 ? Math.round((m.rigid / m.totalExp) * totH) : 0;
               const ctrlH = Math.max(4, totH - rigidH);
-              const pass = m.controlled <= varTarget;
+              const pass = (yearSplit ? upgVarCompare(m.ym).counted : m.controlled) <= varTarget;
               return `
                 <div class="upg-ym-col" title="${m.ym}: 总支出 ¥${upgMoney(m.totalExp)}（日常+弹性 ¥${upgMoney(m.controlled)}，刚性 ¥${upgMoney(m.rigid)}）">
                   <div class="upg-ym-track">
@@ -2621,7 +2747,7 @@
       modeBar.innerHTML = `
         <button type="button" class="upg-m4-filter-btn ${mode === 'month' ? 'is-active' : ''}" onclick="upgSetReportMode('month')">📋 月度复盘</button>
         <button type="button" class="upg-m4-filter-btn ${mode === 'quarter' ? 'is-active' : ''}" onclick="upgSetReportMode('quarter')">📆 季度复盘</button>
-        <button type="button" class="upg-m4-filter-btn ${mode === 'year' ? 'is-active' : ''}" onclick="upgSetReportMode('year')">📊 年度复盘 (2023–2026)</button>
+        <button type="button" class="upg-m4-filter-btn ${mode === 'year' ? 'is-active' : ''}" onclick="upgSetReportMode('year')">📊 年度复盘 (2023–${upgCurYear()})</button>
       `;
     }
 
@@ -2679,12 +2805,16 @@
     const savedNote = notesMap[periodKey] || '';
 
     const liq = upgGetLiquidStats();
-    const liquidMmf = liq.total;
+    const cashNow = upgCashNow(liq.total);
+    const liquidMmf = cashNow.now; // 登记余额减去之后记的账，和首页、现金流同一口径
     const nextRent = upgInferNextRent();
     const nextRentAmt = nextRent.hasRent ? nextRent.amount : 0;
     const afterRentBuffer = Math.round((liquidMmf - nextRentAmt) * 100) / 100;
 
-    const varTarget = upgMonthlyVarTarget();
+    const varTarget = upgMonthlyVarTarget(selVal.slice(0, 4));
+    const varCmp = mode === 'month' ? upgVarCompare(selVal) : null;
+    const ctrlAmt = varCmp && varCmp.split ? varCmp.counted : stats.controlled;
+    const ctrlName = varCmp && varCmp.split ? '每月都花的日常+弹性' : '个人日常+弹性';
     const fmtShortAmt = v => upgMoney(v, Math.abs(v - Math.round(v)) < 0.001 ? 0 : 2);
     const upgNormalizeReviewItem = item => {
       if (item && typeof item === 'object') {
@@ -2853,16 +2983,16 @@
     }
 
     // 全口径月度视图（mode === 'month' && scope === ''）—— 100% 由已登录真实账本动态计算
-    const diningRef = upgDiningMonthlyRef();
+    const diningRef = upgDiningMonthlyRef(selVal.slice(0, 4));
     const yrBench = upgComputeYearHabitBenchmarks(selVal.slice(0, 4));
     const yoy = upgYoYCheck(selVal, '');
     const smartActions = upgBuildSmartActions(stats, afterRentBuffer, yrBench);
     const monthLabel = `${selVal.replace('-', '年')}月`;
     const headline = stats.count === 0
       ? `${monthLabel}暂时还没有记账，开始记账后这里会自动汇总`
-      : (stats.controlled <= varTarget && stats.netCashflow > 0
+      : (ctrlAmt <= varTarget && stats.netCashflow > 0
         ? `${monthLabel}开销控制得很稳，日常+弹性在目标内，本月整体净结余为正`
-        : `${monthLabel}汇总：个人日常+弹性 ¥${upgMoney(stats.controlled)}（${stats.controlled <= varTarget ? `在 ¥${upgMoney(varTarget, 0)} 目标以内` : `超出 ¥${upgMoney(varTarget, 0)} 目标 ¥${upgMoney(stats.controlled - varTarget)}`}）`);
+        : `${monthLabel}汇总：${ctrlName} ¥${upgMoney(ctrlAmt)}（${ctrlAmt <= varTarget ? `在 ¥${upgMoney(varTarget, 0)} 目标以内` : `超出 ¥${upgMoney(varTarget, 0)} 目标 ¥${upgMoney(ctrlAmt - varTarget)}`}）`);
 
     const highlightsList = [];
     const bleedsList = [];
@@ -2912,14 +3042,14 @@
       });
     } else {
       // 亮点 1：日常+弹性达标或正结余
-      if (stats.controlled <= varTarget) {
-        const savedAmt = varTarget - stats.controlled;
+      if (ctrlAmt <= varTarget) {
+        const savedAmt = varTarget - ctrlAmt;
         const incParts = stats.incs.slice(0, 3).map(i => `${i.date.slice(5)} ${i.item || i.type || '收入'} ¥${upgMoney(i.amount)}`).join('、');
         highlightsList.push({
           title: '日常+弹性支出达标',
           badge: stats.netCashflow > 0 ? '本月净结余' : '在预算内',
-          metric: stats.netCashflow > 0 ? upgFmtCurrency(stats.netCashflow, 2, true) : `¥${upgMoney(stats.controlled)}`,
-          summary: `实花 ¥${upgMoney(stats.controlled)}，比 ¥${upgMoney(varTarget, 0)} 目标省 ¥${upgMoney(savedAmt)}${stats.totalInc > 0 ? `；本月进账 ¥${upgMoney(stats.totalInc, 0)}` : ''}。`,
+          metric: stats.netCashflow > 0 ? upgFmtCurrency(stats.netCashflow, 2, true) : `¥${upgMoney(ctrlAmt)}`,
+          summary: `${varCmp && varCmp.split ? '每月都花的项目' : ''}实花 ¥${upgMoney(ctrlAmt)}，比 ¥${upgMoney(varTarget, 0)} 目标省 ¥${upgMoney(savedAmt)}${stats.totalInc > 0 ? `；本月进账 ¥${upgMoney(stats.totalInc, 0)}` : ''}。`,
           detail: `个人日常+弹性 ¥${upgMoney(stats.controlled)}，个人刚性固定 ¥${upgMoney(stats.personalRigidFixed)}，创业支出 ¥${upgMoney(stats.biz)}${incParts ? `；收入明细：${incParts}` : ''}。`
         });
       } else if (stats.totalInc > 0 && stats.netCashflow > 0) {
@@ -3000,15 +3130,15 @@
       }
 
       // 注意项 1：超出日常+弹性月度目标
-      if (stats.controlled > varTarget) {
+      if (ctrlAmt > varTarget) {
         const topVar = stats.exps
           .filter(e => upgScope(e) === 'personal' && ![1, 2, 4, 5, 23, 24].includes(Number(e.categoryId)))
           .sort((a, b) => Number(b.amount) - Number(a.amount))
           .slice(0, 4);
         bleedsList.push({
           title: '日常+弹性超出月度目标',
-          badge: `超 ¥${upgMoney(stats.controlled - varTarget, 0)}`,
-          metric: `¥${upgMoney(stats.controlled)}`,
+          badge: `超 ¥${upgMoney(ctrlAmt - varTarget, 0)}`,
+          metric: `¥${upgMoney(ctrlAmt)}`,
           summary: `高于当前 ¥${upgMoney(varTarget, 0)} 目标，看看大额弹性项里哪些可以收一收。`,
           detail: topVar.length ? `最大几笔：${topVar.map(e => `${e.date.slice(5)} ${e.item} ¥${upgMoney(e.amount)}`).join('、')}。` : ''
         });
@@ -3026,7 +3156,7 @@
         });
       }
 
-      // 注意项 3：外食和外卖高于 2026 月均预算
+      // 注意项 3：外食和外卖高于当年月均预算
       if (stats.habits.dining.amount > diningRef) {
         const diningDiff = stats.habits.dining.amount - diningRef;
         const diningTop = stats.exps
@@ -3098,7 +3228,7 @@
           <div class="upg-review-kpi">
             <div class="upg-review-kpi-label">个人日常 + 弹性（可变）</div>
             <div class="upg-review-kpi-val">¥${upgMoney(stats.controlled)}</div>
-            <div class="upg-review-kpi-sub">目标 ¥${upgMoney(varTarget, 0)}/月</div>
+            <div class="upg-review-kpi-sub">${varCmp && varCmp.split ? `每月项目 ¥${upgMoney(ctrlAmt, 0)} / 目标 ¥${upgMoney(varTarget, 0)} · 全年额度项目 ¥${upgMoney(varCmp.annualMonth, 0)}` : `目标 ¥${upgMoney(varTarget, 0)}/月`}</div>
           </div>
           <div class="upg-review-kpi">
             <div class="upg-review-kpi-label">个人刚性固定（6项）</div>
@@ -3161,15 +3291,16 @@
   }
 
   function renderMicroHabitsSection(stats, selVal) {
-    const diningRef = upgDiningMonthlyRef();
     const yrStr = String(selVal || localDateString()).slice(0, 4);
+    const diningRef = upgDiningMonthlyRef(yrStr);
+    const refYear = upgBudgetForYear(yrStr).year;
     const bench = upgComputeYearHabitBenchmarks(yrStr);
     const latestLbl = bench.coffee.latest.ym ? `${Number(bench.coffee.latest.ym.slice(5))}月参考` : '最近月参考';
     return `
       <div class="upg-review-section">
         <div class="upg-review-section-head">
           <h4>🔍 常见消费习惯对比</h4>
-          <span class="upg-section-count">对比 ${escapeHtml(yrStr)} 年${escapeHtml(bench.rangeLabel)}与 2026 预算</span>
+          <span class="upg-section-count">对比 ${escapeHtml(yrStr)} 年${escapeHtml(bench.rangeLabel)}与 ${refYear} 预算</span>
         </div>
         <div class="upg-habit-grid">
           <div class="upg-habit-card">
@@ -3185,7 +3316,7 @@
             <div class="upg-habit-val" style="color:${stats.habits.dining.amount > diningRef ? '#c53030' : '#0f6e56'};"><span class="upg-nowrap">${stats.habits.dining.count} 笔</span> · <span class="upg-nowrap">¥${upgMoney(stats.habits.dining.amount)}</span></div>
             <div class="upg-habit-meta">
               <div class="upg-habit-meta-line"><span>${escapeHtml(bench.rangeLabel)}</span><span class="upg-nowrap">${bench.dining.avgCount.toFixed(2)}笔 / ¥${upgMoney(bench.dining.avgAmt)}</span></div>
-              <div class="upg-habit-meta-line"><span>2026预算/月</span><span class="upg-nowrap">¥${upgMoney(diningRef, 0)}</span></div>
+              <div class="upg-habit-meta-line"><span>${refYear}预算/月</span><span class="upg-nowrap">¥${upgMoney(diningRef, 0)}</span></div>
             </div>
           </div>
           <div class="upg-habit-card">
@@ -3416,7 +3547,7 @@
               else page.prepend(bridge);
             }
             bridge.innerHTML = `
-              <span>💡 想看 <strong>2023–2026 四年收支对比</strong>（按刚性固定 vs 日常+弹性两大板块汇总）和历年变化？</span>
+              <span>💡 想看 <strong>2023–${upgCurYear()} 年收支对比</strong>（按刚性固定 vs 日常+弹性两大板块汇总）和历年变化？</span>
               <button type="button" class="btn btn-primary btn-sm" onclick="upgOpenAnnualReviewFromYearly()">查看年度复盘 →</button>
             `;
           }
@@ -4290,7 +4421,7 @@
           <h3>📡 ${escapeHtml(item.title)} · 原账明细</h3>
           <button type="button" onclick="document.getElementById('upgRadarModal').remove()" style="background:none;border:none;font-size:20px;cursor:pointer;">✕</button>
         </div>
-        <p class="upg-sub" style="margin:6px 0 10px;">2026 命中 ${item.count26} 笔 ¥${upgMoney(item.sum26)} · 全历史 ${item.countAll} 笔 ¥${upgMoney(item.sumAll)} · ${escapeHtml(item.advice)}</p>
+        <p class="upg-sub" style="margin:6px 0 10px;">${escapeHtml(String(item.latestYr))} 命中 ${item.count26} 笔 ¥${upgMoney(item.sum26)} · 全历史 ${item.countAll} 笔 ¥${upgMoney(item.sumAll)} · ${escapeHtml(item.advice)}</p>
         <div class="rv-table-wrap" style="overflow-y:auto; max-height:56vh;">
           <table class="upg-track-table upg-m4-card-table">
             <thead><tr><th>日期</th><th>摘要</th><th>类目</th><th>有效归属</th><th class="num">金额</th></tr></thead>
@@ -4358,7 +4489,7 @@
       <div class="upg-head">
         <div>
           <div class="upg-title">📡 自动续费与周期扣费清单 <span class="upg-tag upg-tag-purple">自动扫描账本</span></div>
-          <div class="upg-sub">汇总 2026 年的周期扣费、忘记关的自动续费、多卡话费、视频会员和创业软件（巡检状态仅存本地）</div>
+          <div class="upg-sub">汇总 ${escapeHtml(String(items[0]?.latestYr || upgCurYear()))} 年的周期扣费、忘记关的自动续费、多卡话费、视频会员和创业软件（巡检状态仅存本地）</div>
         </div>
       </div>
 
@@ -4371,7 +4502,7 @@
         <div class="upg-pill-card">
           <div class="upg-pill-label">待核查项目 (${pendingItems.length}类)</div>
           <div class="upg-pill-val" style="color:#c05621;">¥${upgMoney(pendingAnnual, 0)}/年</div>
-          <div class="upg-pill-sub">清理掉不用的预计每年可省</div>
+          <div class="upg-pill-sub">还没核对的项目全年合计，不等于能省下的钱</div>
         </div>
         <div class="upg-pill-card">
           <div class="upg-pill-label">已取消 / 省下的年费 (${cancelledItems.length}类)</div>
@@ -4399,7 +4530,7 @@
             <tr>
               <th>扣费项目 / 巡检建议</th>
               <th>分组</th>
-              <th class="num">2026 实付</th>
+              <th class="num">${escapeHtml(String(items[0]?.latestYr || upgCurYear()))} 实付</th>
               <th class="num">年化估算</th>
               <th>巡检状态</th>
               <th>明细</th>
@@ -4414,7 +4545,7 @@
                   <div class="upg-row-sub" style="color:#4a5568;">💡 ${escapeHtml(item.advice)}</div>
                 </td>
                 <td data-label="分组"><span class="upg-tag ${item.group === 'high_risk' ? 'upg-tag-red' : item.group === 'biz_saas' ? 'upg-tag-purple' : 'upg-tag-blue'}">${escapeHtml(item.groupLabel)}</span></td>
-                <td data-label="2026 实付" class="num"><div class="upg-m4-val-stack"><strong>¥${upgMoney(item.sum26)}</strong><div class="upg-row-sub">${item.count26} 笔</div></div></td>
+                <td data-label="实付" class="num"><div class="upg-m4-val-stack"><strong>¥${upgMoney(item.sum26)}</strong><div class="upg-row-sub">${item.count26} 笔</div></div></td>
                 <td data-label="年化估算" class="num"><strong>¥${upgMoney(item.estAnnual, 0)}/年</strong></td>
                 <td data-label="巡检状态" data-full="1">
                   <div class="upg-m4-status-group">
@@ -4708,13 +4839,63 @@
   }
 
   // -------------------- M4-3：未来 12 个月大额现金流日历 (#upgCashflowCalendar) --------------------
+  // 最近一次社保实际扣款；当年预算填了每月社保就用预算
+  function upgSocialForYear(year) {
+    const { cats } = upgBudgetForYear(year);
+    const c = cats.find(x => Number(x.id) === 24);
+    if (c && c.monthly != null && Number(c.monthly) > 0) return Number(c.monthly);
+    const rows = (typeof expenses !== 'undefined' ? expenses : [])
+      .filter(e => e.date && Number(e.categoryId) === 24 && upgScope(e) === 'personal' && Number(e.amount) > 0)
+      .sort((m, n) => n.date.localeCompare(m.date));
+    if (!rows.length) return 0;
+    const ym = rows[0].date.slice(0, 7);
+    return Math.round(upgSumExpensesCents(rows.filter(e => e.date.startsWith(ym)))) / 100;
+  }
+
+  const upgIsBroadband = e => Number(e.categoryId) === 2 && /宽带/i.test(String(e.item || '')) && Number(e.amount) >= 300;
+
+  // 基础开销（按预算）：日常+弹性、创业购置、水电通信。宽带年费、保险、房租、社保单独列在当月，不重复算
+  function upgBudgetBurn(year) {
+    const { cats } = upgBudgetForYear(year);
+    const since = upgAddMonthsDate(localDateString(), -12);
+    const broadband = (typeof expenses !== 'undefined' ? expenses : [])
+      .filter(e => e.date && e.date >= since && upgIsBroadband(e)).reduce((t, e) => t + Number(e.amount), 0);
+    const yearly = cats.reduce((t, c) => {
+      const id = Number(c.id);
+      if (upgIsVarCat(c) || id === 22) return t + (Number(c.yearly) || 0);
+      if (id === 2) return t + Math.max(0, (Number(c.yearly) || 0) - broadband);
+      return t;
+    }, 0);
+    return Math.round(yearly / 12);
+  }
+
+  // 基础开销（按实际）：最近 12 个完整月份的中位数，避免被个别大额月份带偏
+  function upgActualBurn() {
+    const cur = localDateString().slice(0, 7);
+    const from = upgAddMonthsDate(cur + '-01', -12).slice(0, 7);
+    const by = {};
+    for (const e of (typeof expenses !== 'undefined' ? expenses : [])) {
+      const ym = String(e.date || '').slice(0, 7);
+      if (ym < from || ym >= cur) continue;
+      by[ym] = by[ym] || 0;
+      if ([1, 3, 4, 5, 23, 24].includes(Number(e.categoryId)) || upgIsBroadband(e)) continue;
+      by[ym] += Number(e.amount) || 0;
+    }
+    return Math.round(upgMedian(Object.values(by)));
+  }
+
   function upgDefaultCashflowSim() {
     const rentInfo = upgInferNextRent();
+    const nextYear = Number(upgAddMonthsDate(localDateString(), 6).slice(0, 4));
+    const { cats } = upgBudgetForYear(nextYear);
+    const rentCat = cats.find(c => Number(c.id) === 1);
+    const planned = rentCat && rentCat.monthly != null ? Number(rentCat.monthly) : 0;
     return {
-      simVersion: 2,
+      simVersion: 3,
       monthlyIncome: 0,
-      livingBurn: Math.round(upgMonthlyVarTarget()),
-      newRentMonthly: rentInfo.hasRent && rentInfo.monthlyEst > 0 ? Math.round(rentInfo.monthlyEst) : 4000,
+      burnBasis: upgIsSplitBudget(cats) ? 'budget' : 'actual',
+      livingBurn: null,
+      newRentMonthly: planned > 0 ? planned : (rentInfo.hasRent && rentInfo.monthlyEst > 0 ? Math.round(rentInfo.monthlyEst) : 4000),
       includeOldDeposit: true,
       includeLargestMidIns: true,
       lentRecovery: 0
@@ -4725,22 +4906,38 @@
     const def = upgDefaultCashflowSim();
     const saved = upgExtGet('cashflow_sim', null);
     if (!saved || typeof saved !== 'object') return def;
-    if (Number(saved.simVersion || 0) < 2) {
-      const oldBurn = Math.round(Number(saved.livingBurn) || 0);
-      const next = {
-        ...def,
-        ...saved,
-        livingBurn: (oldBurn === 6000 || oldBurn === 6500 || oldBurn <= 0) ? Math.round(upgMonthlyVarTarget()) : saved.livingBurn,
-        simVersion: 2
-      };
-      const catLen = (typeof categories !== 'undefined' && Array.isArray(categories)) ? categories.length : 0;
-      if (catLen >= 24) {
-        try { localStorage.setItem(upgExtKey('cashflow_sim'), JSON.stringify(next)); } catch {}
-      }
-      return next;
+    if (Number(saved.simVersion || 0) < 3) {
+      // 旧版把 6000 / 6500 / 8700 这类默认值存了下来，换成新的自动估算；自己填过的金额保留
+      const old = Math.round(Number(saved.livingBurn) || 0);
+      const isOldDefault = old <= 0 || [6000, 6500, 8700].includes(old);
+      const { livingBurn, ...rest } = saved;
+      return { ...def, ...rest, simVersion: 3, burnBasis: isOldDefault ? def.burnBasis : 'custom', livingBurn: isOldDefault ? null : old };
     }
     return { ...def, ...saved };
   }
+
+  function upgBurnForYear(sim, year) {
+    if (sim.burnBasis === 'custom' && Number(sim.livingBurn) > 0) return Number(sim.livingBurn);
+    if (sim.burnBasis === 'actual') return upgActualBurn() || upgBudgetBurn(year);
+    return upgBudgetBurn(year);
+  }
+
+  // 登记余额那天之后又花的、又进的，从余额里扣掉或加上，得到现在大概还有多少
+  function upgCashNow(total) {
+    const times = (typeof assets !== 'undefined' ? assets : [])
+      .filter(a => (a.typeId === 'liquid' || upgIsMoneyMarketAsset(a)) && a.updateTime)
+      .map(a => { const d = new Date(a.updateTime); return Number.isNaN(d.getTime()) ? '' : localDateString(d); })
+      .filter(Boolean).sort();
+    const regDate = times[times.length - 1] || '';
+    if (!regDate) return { regDate: '', spent: 0, got: 0, now: total };
+    const today = localDateString();
+    const within = e => e.date && e.date > regDate && e.date <= today;
+    const spent = Math.round(upgSumExpensesCents((typeof expenses !== 'undefined' ? expenses : []).filter(within))) / 100;
+    const got = Math.round(upgSumExpensesCents((typeof incomes !== 'undefined' ? incomes : []).filter(within))) / 100;
+    return { regDate, spent, got, now: Math.round((total - spent + got) * 100) / 100 };
+  }
+
+  const UPG_CASH_SAFE = 30000; // 和首页、复盘页用同一条线
 
   function upgComputeCashflow12M(sim) {
     const allAssets = typeof assets !== 'undefined' ? assets : [];
@@ -4748,7 +4945,8 @@
     const liq = upgGetLiquidStats();
     const bank = liq.bank;
     const mmf = liq.mmf;
-    const startCash = liq.total;
+    const cashNow = upgCashNow(liq.total);
+    const startCash = cashNow.now;
     const investAsset = upgPrimaryInvestAsset();
     const investVal = investAsset ? Number(investAsset.value || 0) : 0;
     const investName = investAsset?.name || '长期投资底仓';
@@ -4757,9 +4955,7 @@
 
     const nextRent = upgInferNextRent();
     const rentDep = upgInferRentDeposit();
-    const socMonthly = upgInferSocialMonthly();
     const rentM = Math.max(0, Number(sim.newRentMonthly) || (nextRent.monthlyEst || 4000));
-    const burn = Math.max(0, Number(sim.livingBurn) || 0);
     const inc = Math.max(0, Number(sim.monthlyIncome) || 0);
     const lentRec = Math.max(0, Number(sim.lentRecovery ?? sim.lentRecoveryMar) || 0);
     const includeDep = sim.includeOldDeposit !== false && sim.includeOldDepositMar !== false;
@@ -4786,7 +4982,7 @@
       if (!e.date || e.date < oneYrAgo) return false;
       const cid = Number(e.categoryId);
       if (cid === 4 || cid === 5 || cid === 3) return Number(e.amount) >= 100;
-      if (cid === 2 && /宽带/i.test(String(e.item || '')) && Number(e.amount) >= 300) return true;
+      if (upgIsBroadband(e)) return true;
       return false;
     });
     for (const e of annualCandidates) {
@@ -4839,36 +5035,46 @@
       if (annualRigidMap[ym]) {
         nodes.push(...annualRigidMap[ym]);
       }
-      if (socMonthly > 0) {
-        nodes.push({ t: `${label}社保`, a: -socMonthly });
+      const soc = upgSocialForYear(d.getFullYear());
+      const socPaid = allExps.some(e => e.date && e.date.startsWith(ym) && Number(e.categoryId) === 24);
+      if (soc > 0 && !socPaid) {
+        nodes.push({ t: `${label}社保`, a: -soc });
       }
       return { ym, label, nodes };
     });
+
+    // 本月已经过去的日子不再重复扣
+    const daysInMonth = new Date(startYear, startMonth, 0).getDate();
+    const firstShare = Math.round(((daysInMonth - Number(todayStr.slice(8, 10))) / daysInMonth) * 1000) / 1000;
 
     let cur = startCash;
     let curZero = startCash;
     const rows = specs.map((sp, idx) => {
       const rigidNet = Math.round(sp.nodes.reduce((s, n) => s + n.a, 0) * 100) / 100;
       const open = cur;
-      const end = Math.round((open + inc - burn + rigidNet) * 100) / 100;
+      const share = idx === 0 ? firstShare : 1;
+      const burn = Math.round(upgBurnForYear(sim, Number(sp.ym.slice(0, 4))) * share);
+      const incM = Math.round(inc * share);
+      const end = Math.round((open + incM - burn + rigidNet) * 100) / 100;
       const endAtZero = Math.round((curZero - burn + rigidNet) * 100) / 100;
       cur = end;
       curZero = endAtZero;
       const alert = end < 0
         ? { cls: 'upg-tag-red', rowCls: 'upg-m4-row-danger', barCls: 'is-red', text: '🔴 现金不足' }
-        : end < 10000
-          ? { cls: 'upg-tag-orange', rowCls: 'upg-m4-row-warn', barCls: 'is-warn', text: '🟠 偏紧 <¥1万' }
-          : { cls: 'upg-tag-green', rowCls: '', barCls: 'is-ok', text: '🟢 充裕' };
-      return { ...sp, idx, open, inc, burn, rigidNet, end, endAtZero, alert };
+        : end < UPG_CASH_SAFE
+          ? { cls: 'upg-tag-orange', rowCls: 'upg-m4-row-warn', barCls: 'is-warn', text: '🟠 偏紧 <¥3万' }
+          : { cls: 'upg-tag-green', rowCls: '', barCls: 'is-ok', text: '🟢 够用' };
+      return { ...sp, idx, open, inc: incM, burn, rigidNet, end, endAtZero, alert };
     });
 
     const firstRed = rows.find(r => r.end < 0) || null;
     const firstRedAtZero = rows.find(r => r.endAtZero < 0) || null;
-    const minIncomeFirstDip = firstRedAtZero ? Math.ceil(-firstRedAtZero.endAtZero / (firstRedAtZero.idx + 1)) : 0;
-    const minIncomeFullYear = Math.ceil(Math.max(0, ...rows.map((r, i) => -r.endAtZero / (i + 1))));
+    const minIncomeFirstDip = firstRedAtZero ? Math.ceil(-firstRedAtZero.endAtZero / Math.max(0.1, firstRedAtZero.idx + firstShare)) : 0;
+    const minIncomeFullYear = Math.ceil(Math.max(0, ...rows.map((r, i) => -r.endAtZero / Math.max(0.1, i + firstShare))));
+    const lowest = rows.reduce((m, r) => (r.end < m.end ? r : m), rows[0]);
 
     return {
-      bank, mmf, mmfName: liq.mmfName, startCash,
+      bank, mmf, mmfName: liq.mmfName, startCash, cashNow, lowest,
       nextRent, rentDep, largestMidIns, lentMax,
       afterNextRent: Math.round((startCash - (nextRent.hasRent ? nextRent.amount : 0)) * 100) / 100,
       investVal, investName, rows, firstRed, firstRedAtZero, minIncomeFirstDip, minIncomeFullYear
@@ -4876,19 +5082,19 @@
   }
 
   window.upgUpdateCashflowSim = function (patch) {
-    const next = { ...upgGetCashflowSim(), ...patch, simVersion: 2 };
+    const next = { ...upgGetCashflowSim(), ...patch, simVersion: 3 };
+    if ('livingBurn' in patch) next.burnBasis = 'custom';
     upgExtSet('cashflow_sim', next);
     renderCashflowCalendar();
   };
 
-  window.upgSyncCashflowLivingFromBudget = function () {
-    const monthlyVar = Math.round(upgMonthlyVarTarget());
-    upgUpdateCashflowSim({ livingBurn: monthlyVar, simVersion: 2 });
-    if (typeof showToast === 'function') showToast(`已同步当前 2026 月度目标：日常+弹性 ¥${upgMoney(monthlyVar, 0)}/月`, 'success');
+  window.upgSetBurnBasis = function (basis) {
+    upgExtSet('cashflow_sim', { ...upgGetCashflowSim(), burnBasis: basis === 'actual' ? 'actual' : 'budget', livingBurn: null, simVersion: 3 });
+    renderCashflowCalendar();
   };
 
   window.upgResetCashflowSim = function () {
-    upgExtSet('cashflow_sim', upgDefaultCashflowSim());
+    upgExtSet('cashflow_sim', null);
     renderCashflowCalendar();
   };
 
@@ -4907,6 +5113,9 @@
 
     const sim = upgGetCashflowSim();
     const calc = upgComputeCashflow12M(sim);
+    const fullBurns = calc.rows.slice(1).map(r => r.burn);
+    const burnAvg = Math.round(fullBurns.reduce((t, v) => t + v, 0) / Math.max(1, fullBurns.length));
+    const basisText = sim.burnBasis === 'custom' ? '自己填的金额' : sim.burnBasis === 'actual' ? '最近 12 个月实际的中间水平' : '按年度预算';
     const maxAbs = Math.max(calc.startCash, ...calc.rows.map(r => Math.abs(r.end)), 1);
     const rangeLabel = calc.rows.length ? `${calc.rows[0].ym} ~ ${calc.rows[calc.rows.length - 1].ym}` : '未来 12 个月';
     const firstDipSub = calc.firstRedAtZero
@@ -4921,19 +5130,20 @@
       <div class="upg-head">
         <div>
           <div class="upg-title">📅 未来 12 个月大额现金流日历（${escapeHtml(rangeLabel)}） <span class="upg-tag upg-tag-purple">按历史固定支出自动推算</span></div>
-          <div class="upg-sub">算法：月末现金 = 月初流动资金 + 预计新进账 − 日常+弹性等基础开销 − 当月大额固定支出（推演参数仅存本机）</div>
+          <div class="upg-sub">算法：月末现金 = 月初现金 + 预计新进账 − 基础开销（吃住行、水电话费、礼物旅行、创业）− 当月房租、保险、社保等固定支出。本月只算剩下的日子。</div>
         </div>
         <div style="display:flex; gap:6px; flex-wrap:wrap;">
-          <button type="button" class="btn btn-outline btn-sm" onclick="upgSyncCashflowLivingFromBudget()">🔗 同步 2026 月度目标</button>
+          <button type="button" class="btn ${sim.burnBasis === 'budget' ? 'btn-primary' : 'btn-outline'} btn-sm" onclick="upgSetBurnBasis('budget')">按预算估</button>
+          <button type="button" class="btn ${sim.burnBasis === 'actual' ? 'btn-primary' : 'btn-outline'} btn-sm" onclick="upgSetBurnBasis('actual')">按实际花销估</button>
           <button type="button" class="btn btn-outline btn-sm" onclick="upgResetCashflowSim()">↺ 恢复默认试算</button>
         </div>
       </div>
 
       <div class="upg-m4-pills">
         <div class="upg-pill-card is-purple">
-          <div class="upg-pill-label">当前起点（流动资金）</div>
+          <div class="upg-pill-label">现在大概还有（流动资金）</div>
           <div class="upg-pill-val">${upgFmtCurrency(calc.startCash)}</div>
-          <div class="upg-pill-sub">${Math.round(calc.mmf * 100) > 0 ? `活期 ¥${upgMoney(calc.bank, 0)} · 含${escapeHtml(calc.mmfName)} ¥${upgMoney(calc.mmf)}` : `活期 ¥${upgMoney(calc.bank, 0)}`}${calc.nextRent.hasRent ? ` · 下期房租后余 ¥${upgMoney(calc.afterNextRent)}` : ''}</div>
+          <div class="upg-pill-sub">${calc.cashNow.regDate ? `${escapeHtml(calc.cashNow.regDate.slice(5))} 登记 ¥${upgMoney(calc.bank + calc.mmf, 0)}，之后花了 ¥${upgMoney(calc.cashNow.spent, 0)}${calc.cashNow.got > 0 ? `、进账 ¥${upgMoney(calc.cashNow.got, 0)}` : ''}` : `活期 ¥${upgMoney(calc.bank, 0)}`}${calc.nextRent.hasRent ? ` · 下期房租后余 ¥${upgMoney(calc.afterNextRent, 0)}` : ''}</div>
         </div>
         <div class="upg-pill-card">
           <div class="upg-pill-label">🔒 ${escapeHtml(calc.investName)}</div>
@@ -4954,8 +5164,10 @@
 
       <div class="upg-m4-notice ${calc.firstRed ? 'is-danger' : 'is-ok'}">
         ${calc.firstRed
-          ? `⚠️ <strong>现金提醒</strong>：按目前试算（每月进账 ¥${upgMoney(sim.monthlyIncome, 0)}、日常开销 ¥${upgMoney(sim.livingBurn, 0)}/月、预估月租 ¥${upgMoney(sim.newRentMonthly, 0)}），流动资金会在 <strong>${calc.firstRed.ym}</strong> 降到 <strong>${upgFmtCurrency(calc.firstRed.end)}</strong>。只要月均新进账达到 <strong>¥${upgMoney(calc.minIncomeFullYear, 0)}</strong>（或收回部分借出款/调整大额支出），全年就不用动长期投资。`
-          : `✅ <strong>现金充裕</strong>：按当前试算，未来 12 个月手头现金全程为正，不用为了付房租或保费临时卖出长期投资。`}
+          ? `⚠️ <strong>现金提醒</strong>：按目前试算（每月进账 ¥${upgMoney(sim.monthlyIncome, 0)}、基础开销 ¥${upgMoney(burnAvg, 0)}/月、预估月租 ¥${upgMoney(sim.newRentMonthly, 0)}），流动资金会在 <strong>${calc.firstRed.ym}</strong> 降到 <strong>${upgFmtCurrency(calc.firstRed.end)}</strong>。只要月均新进账达到 <strong>¥${upgMoney(calc.minIncomeFullYear, 0)}</strong>（或收回部分借出款/调整大额支出），全年就不用动长期投资。`
+          : calc.lowest.end < UPG_CASH_SAFE
+            ? `🟠 <strong>全年够付，但会偏紧</strong>：最少的时候是 <strong>${calc.lowest.ym}</strong>，只剩 <strong>${upgFmtCurrency(calc.lowest.end)}</strong>，低于 3 万的备用线。`
+            : `✅ <strong>现金够用</strong>：按当前试算，未来 12 个月手头现金都在 3 万以上，不用为了付房租或保费临时卖出长期投资。`}
       </div>
 
       <div class="upg-m4-sim-grid">
@@ -4965,15 +5177,15 @@
           <input type="number" min="0" max="200000" step="100" class="upg-m4-input" value="${sim.monthlyIncome}" onchange="upgUpdateCashflowSim({ monthlyIncome: Number(this.value) || 0 })" />
         </div>
         <div class="upg-m4-field">
-          <label>月均基础生活消费扣除（元/月）：<strong>¥${upgMoney(sim.livingBurn, 0)}</strong></label>
-          <input type="range" min="2000" max="15000" step="100" value="${sim.livingBurn}" oninput="upgUpdateCashflowSim({ livingBurn: Number(this.value) })" />
-          <input type="number" min="0" max="50000" step="100" class="upg-m4-input" value="${sim.livingBurn}" onchange="upgUpdateCashflowSim({ livingBurn: Number(this.value) || 0 })" />
+          <label>每月基础开销（元/月）：<strong>¥${upgMoney(burnAvg, 0)}</strong>（${basisText}）</label>
+          <input type="range" min="2000" max="20000" step="100" value="${burnAvg}" oninput="upgUpdateCashflowSim({ livingBurn: Number(this.value) })" />
+          <input type="number" min="0" max="50000" step="100" class="upg-m4-input" value="${burnAvg}" onchange="upgUpdateCashflowSim({ livingBurn: Number(this.value) || 0 })" />
         </div>
         <div class="upg-m4-field">
           <label>换房后预估月租（试算用，元/月）：<strong>¥${upgMoney(sim.newRentMonthly, 0)}</strong>（季付 ¥${upgMoney(sim.newRentMonthly * 3, 0)}）</label>
           <input type="range" min="2000" max="8000" step="100" value="${sim.newRentMonthly}" oninput="upgUpdateCashflowSim({ newRentMonthly: Number(this.value) })" />
           <div style="display:flex; gap:4px; flex-wrap:wrap;">
-            ${[3500, 4000, 5000, 6000].map(r => `<button type="button" class="upg-m4-status-btn st-keep ${Number(sim.newRentMonthly) === r ? 'is-active' : ''}" onclick="upgUpdateCashflowSim({ newRentMonthly: ${r} })">¥${r}</button>`).join('')}
+            ${[3500, 4000, 4500, 6000].map(r => `<button type="button" class="upg-m4-status-btn st-keep ${Number(sim.newRentMonthly) === r ? 'is-active' : ''}" onclick="upgUpdateCashflowSim({ newRentMonthly: ${r} })">¥${r}</button>`).join('')}
           </div>
         </div>
         <div class="upg-m4-field">
@@ -5032,7 +5244,7 @@
                   ${r.nodes.length ? r.nodes.map(n => `<span class="upg-tag ${n.a >= 0 ? 'upg-tag-green' : 'upg-tag-purple'}" style="margin:2px 4px 2px 0;">${escapeHtml(n.t)} ${n.a >= 0 ? '+' : '−'}¥${upgMoney(Math.abs(n.a), n.a % 1 === 0 ? 0 : 2)}</span>`).join('') : '<span class="upg-sub">无特殊节点</span>'}
                 </td>
                 <td data-label="刚性净额" class="num">${r.rigidNet >= 0 ? '+' : '−'}¥${upgMoney(Math.abs(r.rigidNet))}</td>
-                <td data-label="月末结余" class="num"><strong style="color:${r.end < 0 ? '#c53030' : r.end < 10000 ? '#c05621' : '#0f6e56'};">${upgFmtCurrency(r.end)}</strong></td>
+                <td data-label="月末结余" class="num"><strong style="color:${r.end < 0 ? '#c53030' : r.end < UPG_CASH_SAFE ? '#c05621' : '#0f6e56'};">${upgFmtCurrency(r.end)}</strong></td>
                 <td data-label="警戒状态"><span class="upg-tag ${r.alert.cls}">${r.alert.text}</span></td>
               </tr>`).join('')}
           </tbody>
@@ -5041,119 +5253,142 @@
     `;
   }
 
-  // -------------------- 2027 预算草稿箱（默认折叠，待 12 月中旬敲定后启用 · #upgBudget2027Builder） --------------------
+  // -------------------- 年度预算编辑（每月金额 × 12 + 每年固定金额 · #upgBudget2027Builder） --------------------
   window.upgToggle2027DraftBox = function (isOpen) {
     upg2027DraftOpen = !!isOpen;
   };
-  // 严格按记账页的两大板块：个人刚性固定 6 项 + 个人日常与弹性 16 项 + 创业 2 项
-  const UPG_2027_RIGID_IDS = [1, 2, 24, 5, 4, 23];
-  const UPG_2027_LIVING_IDS = [6, 9, 7, 11, 17, 16, 19, 12, 14, 13, 15, 10, 20, 21, 8, 18];
-  const UPG_2027_BIZ_IDS = [3, 22];
+  const UPG_PLAN_RIGID_IDS = [1, 2, 24, 5, 4, 23];
+  const UPG_PLAN_LIVING_IDS = [6, 9, 7, 11, 17, 16, 19, 12, 14, 13, 15, 10, 20, 21, 8, 18];
+  const UPG_PLAN_BIZ_IDS = [3, 22];
+  // 一年只付几次的类目，沿用旧预算时放在「每年固定」
+  const UPG_PLAN_YEARLY_IDS = [3, 4, 5, 8, 10, 12, 13, 14, 15, 16, 17, 18, 19];
+  const upgCents2 = v => Math.round((Number(v) || 0) * 100) / 100;
+
+  // 10 月起编辑下一年的预算，其余月份编辑当年
+  function upgPlanYear() {
+    const t = localDateString();
+    return Number(t.slice(0, 4)) + (Number(t.slice(5, 7)) >= 10 ? 1 : 0);
+  }
+
+  function upgPlanFromCats(cats) {
+    const items = {};
+    for (const c of cats) {
+      const yearly = upgCents2(c.yearly);
+      const n = String(c.note || '').trim();
+      if (c.monthly != null) {
+        const sp = upgCatSplit(c);
+        items[String(c.id)] = { m: upgCents2(sp.monthly), f: sp.fixed, n };
+      } else if (UPG_PLAN_YEARLY_IDS.includes(Number(c.id))) {
+        items[String(c.id)] = { m: 0, f: yearly, n };
+      } else {
+        const m = Math.floor(yearly / 12);
+        items[String(c.id)] = { m, f: upgCents2(yearly - m * 12), n };
+      }
+    }
+    return items;
+  }
 
   function upgDefault2027Draft() {
-    const baseCats = upg2026BudgetCats();
-    const items = {};
-    for (const c of baseCats) {
-      items[String(c.id)] = Math.round(((Number(c.yearly) || 0) / 12) * 100) / 100;
+    const year = upgPlanYear();
+    const saved = typeof rvState === 'function' ? rvState().budgetYears?.[String(year)] : null;
+    const items = upgPlanFromCats(saved ? saved.current : upgBudgetForYear(year - 1).cats);
+    if (!saved && !(items['24']?.m > 0 || items['24']?.f > 0)) {
+      const soc = upgSocialForYear(year - 1);
+      if (soc > 0) items['24'] = { m: soc, f: 0, n: '' };
     }
-    if (!items['24']) {
-      const socM = upgInferSocialMonthly();
-      if (socM > 0) items['24'] = socM;
-    }
-    return {
-      preset: 'base2026',
-      items
-    };
+    return { preset: saved ? 'saved' : 'base', items };
   }
+
+  const upgDraftKey = () => 'budget_draft_' + upgPlanYear();
 
   function upgGet2027Draft() {
     const def = upgDefault2027Draft();
-    const saved = upgExtGet('budget2027_draft', null);
-    if (!saved) return def;
-    return {
-      preset: saved.preset || 'custom',
-      items: { ...def.items, ...(saved.items || {}) }
-    };
+    const saved = upgExtGet(upgDraftKey(), null);
+    if (!saved || typeof saved.items !== 'object') return def;
+    const merged = { ...def.items };
+    for (const [k, v] of Object.entries(saved.items)) {
+      merged[k] = { m: 0, f: 0, n: '', ...(def.items[k] || {}), ...(v || {}) };
+    }
+    return { preset: saved.preset || 'custom', items: merged };
   }
 
   window.upgApply2027Preset = function (presetKey) {
     const base = upgDefault2027Draft();
-    const next = { preset: presetKey, items: { ...base.items } };
-    if (presetKey === 'tight15') {
-      for (const id of UPG_2027_LIVING_IDS) {
-        next.items[String(id)] = Math.round((Number(base.items[String(id)] || 0) * 0.85) * 100) / 100;
-      }
-    } else if (presetKey === 'tight25') {
-      for (const id of UPG_2027_LIVING_IDS) {
-        next.items[String(id)] = Math.round((Number(base.items[String(id)] || 0) * 0.75) * 100) / 100;
+    if (presetKey === 'reset') {
+      upgExtSet(upgDraftKey(), null);
+      renderBudget2027Builder();
+      return;
+    }
+    const rate = presetKey === 'tight15' ? 0.85 : presetKey === 'tight25' ? 0.75 : 1;
+    const items = { ...base.items };
+    if (rate !== 1) {
+      for (const id of UPG_PLAN_LIVING_IDS) {
+        const it = base.items[String(id)];
+        if (it) items[String(id)] = { m: Math.round(it.m * rate), f: Math.round(it.f * rate), n: it.n || '' };
       }
     }
-    upgExtSet('budget2027_draft', next);
+    upgExtSet(upgDraftKey(), { preset: presetKey, items });
     renderBudget2027Builder();
   };
 
+  // mode: monthly = 每月金额；fixed = 每年固定金额；note = 明细/怎么定的
   window.upgUpdate2027Cat = function (catId, mode, rawVal) {
     const cur = upgGet2027Draft();
-    const num = Math.max(0, Number(rawVal) || 0);
-    const monthly = mode === 'yearly' ? (num / 12) : num;
-    cur.items[String(catId)] = Math.round(monthly * 100) / 100;
-    cur.preset = 'custom';
-    upgExtSet('budget2027_draft', cur);
+    const it = { m: 0, f: 0, n: '', ...(cur.items[String(catId)] || {}) };
+    if (mode === 'note') {
+      it.n = String(rawVal || '').trim().slice(0, 200);
+    } else {
+      it[mode === 'fixed' ? 'f' : 'm'] = Math.max(0, upgCents2(rawVal));
+    }
+    cur.items[String(catId)] = it;
+    upgExtSet(upgDraftKey(), { preset: 'custom', items: cur.items });
     renderBudget2027Builder();
   };
 
   window.upgCommit2027Budget = async function () {
     if (typeof categories === 'undefined' || !categories.length || typeof rvSave !== 'function') return;
+    const year = upgPlanYear();
+    const key = String(year);
     const draft = upgGet2027Draft();
-    const cats2027 = categories.map(c => {
-      const m = Number(draft.items[String(c.id)] ?? 0);
-      const yearly = Math.round(m * 12 * 100) / 100;
+    const planned = categories.map(c => {
+      const it = draft.items[String(c.id)] || { m: 0, f: 0, n: '' };
+      const note = String(it.n || '').trim().slice(0, 200);
       return {
         id: Number(c.id),
         name: c.name,
         type: c.type,
         budgetScope: c.budgetScope || (Number(c.id) === 3 || Number(c.id) === 22 ? 'business' : 'personal'),
-        yearly
+        monthly: upgCents2(it.m),
+        yearly: upgCents2(it.m * 12 + it.f),
+        ...(note ? { note } : {})
       };
     });
+    const total = upgCents2(planned.reduce((t, c) => t + c.yearly, 0));
+    if (!confirm(`把 ${year} 年预算保存到云端？\n\n全年合计 ¥${upgMoney(total, 0)}\n${year - 1} 年的预算和所有账目不受影响。`)) return;
 
     const next = rvCopy(rvState());
-    const existing = next.budgetYears['2027'];
+    const existing = next.budgetYears[key];
     if (!existing) {
-      next.budgetYears['2027'] = {
-        createdAt: new Date().toISOString(),
-        original: rvCopy(cats2027),
-        current: rvCopy(cats2027),
-        history: []
-      };
+      next.budgetYears[key] = { createdAt: new Date().toISOString(), original: rvCopy(planned), current: rvCopy(planned), history: [] };
     } else {
-      const beforeSum = (existing.current || []).reduce((s, c) => s + Number(c.yearly || 0), 0);
-      const afterSum = cats2027.reduce((s, c) => s + Number(c.yearly || 0), 0);
-      existing.current = rvCopy(cats2027);
+      const before = upgCents2((existing.current || []).reduce((t, c) => t + Number(c.yearly || 0), 0));
+      existing.current = rvCopy(planned);
       existing.history = Array.isArray(existing.history) ? existing.history : [];
-      existing.history.push({
-        at: new Date().toISOString(),
-        categoryId: 1,
-        name: '2027 新预算方案更新',
-        before: Math.round(beforeSum * 100) / 100,
-        after: Math.round(afterSum * 100) / 100,
-        reason: '2027 新预算建账台一键写入'
-      });
+      existing.history.push({ at: new Date().toISOString(), categoryId: 1, name: `${year} 年预算更新`, before, after: total, reason: '在年度预算里整体更新' });
     }
 
-    const ok = await rvSave(next);
+    // 编辑的是当年预算时，类目里的全年金额一起更新
+    const nextCats = year === upgCurYear()
+      ? categories.map(c => ({ ...c, yearly: planned.find(x => x.id === Number(c.id))?.yearly ?? c.yearly }))
+      : null;
+    const ok = await rvSave(next, nextCats);
     if (!ok) return;
-    if (typeof setScopeBudgetYear === 'function') setScopeBudgetYear(2027);
-    else if (typeof scopeBudgetYear !== 'undefined') {
-      scopeBudgetYear = 2027;
-      if (typeof renderBudgetStatus === 'function') renderBudgetStatus();
-    }
+    upgExtSet(upgDraftKey(), null);
+    if (typeof setScopeBudgetYear === 'function') setScopeBudgetYear(year);
     renderBudget2027Builder();
-    if (typeof renderThreeTrackCheckup === 'function') {
-      upgCheckupYear = '2027';
-      renderThreeTrackCheckup();
-    }
-    if (typeof showToast === 'function') showToast('⚡ 已写入 2027 年完整 24 类目预算，并切换至 2027 视图', 'success');
+    renderCashflowCalendar();
+    if (typeof renderCategoryGrid === 'function') renderCategoryGrid();
+    if (typeof showToast === 'function') showToast(`已保存 ${year} 年预算，全年 ¥${upgMoney(total, 0)}`, 'success');
   };
 
   function renderBudget2027Builder() {
@@ -5170,112 +5405,94 @@
       budgetList.insertAdjacentElement('afterend', box);
     }
 
+    const year = upgPlanYear();
     const draft = upgGet2027Draft();
     const catMap = new Map(categories.map(c => [Number(c.id), c]));
-    const rowsForIds = (ids, groupName) => ids.map(id => {
-      const c = catMap.get(id);
-      if (!c) return null;
-      const monthly = Number(draft.items[String(id)] ?? 0);
-      const yearly = Math.round(monthly * 12 * 100) / 100;
-      return { id, name: c.name, type: c.type, groupName, monthly: Math.round(monthly * 100) / 100, yearly };
-    }).filter(Boolean);
-
-    const rigidRows = rowsForIds(UPG_2027_RIGID_IDS, '刚性固定');
-    const livingRows = rowsForIds(UPG_2027_LIVING_IDS, '日常+弹性');
-    const bizRows = rowsForIds(UPG_2027_BIZ_IDS, '创业支出');
-    const covered = new Set([...UPG_2027_RIGID_IDS, ...UPG_2027_LIVING_IDS, ...UPG_2027_BIZ_IDS]);
-    const extraRows = categories.filter(c => !covered.has(Number(c.id))).map(c => {
-      const monthly = Number(draft.items[String(c.id)] ?? 0);
-      return { id: Number(c.id), name: c.name, type: c.type, groupName: '其他类目', monthly, yearly: Math.round(monthly * 12 * 100) / 100 };
-    });
-
-    const allRows = [...rigidRows, ...livingRows, ...bizRows, ...extraRows];
-    const livingMonthlySum = livingRows.reduce((s, r) => s + r.monthly, 0);
-    const livingYearlySum = livingRows.reduce((s, r) => s + r.yearly, 0);
-    const rigidMonthlySum = rigidRows.reduce((s, r) => s + r.monthly, 0);
-    const rigidYearlySum = rigidRows.reduce((s, r) => s + r.yearly, 0);
-    const rentAndUtilMonthly = (Number(draft.items['1']) || 0) + (Number(draft.items['2']) || 0);
-    const bizYearlySum = bizRows.reduce((s, r) => s + r.yearly, 0);
-    const bizSubText = bizRows.map(r => `${r.name} ¥${upgMoney(r.yearly, 0)}`).join(' + ') || '待配置';
-    const grandYearlySum = allRows.reduce((s, r) => s + r.yearly, 0);
-    const has2027Saved = !!(typeof rvState === 'function' && rvState().budgetYears?.['2027']);
+    const row = (c, groupName) => {
+      const it = draft.items[String(c.id)] || { m: 0, f: 0, n: '' };
+      return { id: Number(c.id), name: c.name, groupName, monthly: upgCents2(it.m), fixed: upgCents2(it.f), yearly: upgCents2(it.m * 12 + it.f), note: String(it.n || '') };
+    };
+    const pick = (ids, g) => ids.map(id => catMap.get(id)).filter(Boolean).map(c => row(c, g));
+    const covered = new Set([...UPG_PLAN_RIGID_IDS, ...UPG_PLAN_LIVING_IDS, ...UPG_PLAN_BIZ_IDS]);
+    const rigid = pick(UPG_PLAN_RIGID_IDS, '刚性固定');
+    const living = pick(UPG_PLAN_LIVING_IDS, '日常+弹性');
+    const biz = pick(UPG_PLAN_BIZ_IDS, '创业支出');
+    const extra = categories.filter(c => !covered.has(Number(c.id))).map(c => row(c, '其他类目'));
+    const allRows = [...rigid, ...living, ...biz, ...extra];
+    const sum = (rows, k) => upgCents2(rows.reduce((t, r) => t + r[k], 0));
+    const monthlyAll = sum(allRows, 'monthly');
+    const fixedAll = sum(allRows, 'fixed');
+    const yearlyAll = sum(allRows, 'yearly');
+    const isSaved = !!(typeof rvState === 'function' && rvState().budgetYears?.[String(year)]);
+    const hasDraft = !!upgExtGet(upgDraftKey(), null);
+    const state = hasDraft
+      ? '<span class="upg-tag upg-tag-orange">有改动，还没保存</span>'
+      : isSaved ? '<span class="upg-tag upg-tag-green">已保存</span>' : '<span class="upg-tag upg-tag-orange">还没保存</span>';
 
     box.className = 'upg-m4-panel upg-draft-2027-panel';
     box.innerHTML = `
       <details class="upg-draft-2027-details"${upg2027DraftOpen ? ' open' : ''} ontoggle="upgToggle2027DraftBox(this.open)">
         <summary class="upg-draft-2027-summary">
-          <span class="upg-draft-2027-title">🗓️ 2027 预算草稿箱（待 12 月中旬敲定后启用）</span>
-          <span class="upg-tag upg-tag-purple">默认折叠 · 当前按 2026 预算执行</span>
+          <span class="upg-draft-2027-title">🗓️ ${year} 年预算 · 全年 ¥${upgMoney(yearlyAll, 0)}</span>
+          ${state}
         </summary>
         <div class="upg-draft-2027-body">
           <div class="upg-head">
-            <div>
-              <div class="upg-title">2027 预算草案试算（未启用） <span class="upg-tag upg-tag-purple">按刚性 6 项 + 日常弹性 16 项 + 创业 2 项</span></div>
-              <div class="upg-sub">仅作 12 月中旬前草案试算，当前全站仍按 2026 已定预算执行（草案仅存本机浏览器，不改动 2026 账本）。</div>
-            </div>
+            <div class="upg-sub">每月都花的填「每月」，会自动 × 12；一年只付几次的（保险、旅行、礼物等）填「每年固定」，不摊到每月。</div>
             <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-              ${has2027Saved ? '<span class="upg-tag upg-tag-green">✅ 已建立 2027 预算</span>' : '<span class="upg-tag upg-tag-orange">尚未敲定 2027 预算</span>'}
-              <button type="button" class="btn btn-primary btn-sm" onclick="upgCommit2027Budget()">⚡ 写入 2027 年预算（敲定后使用）</button>
+              ${hasDraft ? `<button type="button" class="btn btn-outline btn-sm" onclick="upgApply2027Preset('reset')">放弃改动</button>` : ''}
+              <button type="button" class="btn btn-primary btn-sm" onclick="upgCommit2027Budget()">保存 ${year} 年预算</button>
             </div>
           </div>
 
           <div class="upg-m4-pills">
             <div class="upg-pill-card is-purple">
-              <div class="upg-pill-label">草案 · 个人日常 + 弹性（16项）</div>
-              <div class="upg-pill-val">¥${upgMoney(livingMonthlySum, 0)}/月</div>
-              <div class="upg-pill-sub">全年 ¥${upgMoney(livingYearlySum, 0)} · 加上房租水电共 ¥${upgMoney(livingMonthlySum + rentAndUtilMonthly, 0)}/月</div>
+              <div class="upg-pill-label">全年合计</div>
+              <div class="upg-pill-val">¥${upgMoney(yearlyAll, 0)}</div>
+              <div class="upg-pill-sub">¥${upgMoney(monthlyAll, 0)} × 12 + ¥${upgMoney(fixedAll, 0)}</div>
             </div>
             <div class="upg-pill-card">
-              <div class="upg-pill-label">草案 · 个人刚性固定（6项）</div>
-              <div class="upg-pill-val">¥${upgMoney(rigidYearlySum, 0)}/年</div>
-              <div class="upg-pill-sub">月均 ¥${upgMoney(rigidMonthlySum, 0)}（含房租 ¥${upgMoney((Number(draft.items['1']) || 0) * 12, 0)} + 水电 + 社保 + 商保）</div>
+              <div class="upg-pill-label">每月合计</div>
+              <div class="upg-pill-val">¥${upgMoney(monthlyAll, 0)}</div>
+              <div class="upg-pill-sub">刚性 ¥${upgMoney(sum(rigid, 'monthly'), 0)} · 日常+弹性 ¥${upgMoney(sum(living, 'monthly'), 0)} · 创业 ¥${upgMoney(sum(biz, 'monthly'), 0)}</div>
             </div>
             <div class="upg-pill-card">
-              <div class="upg-pill-label">草案 · 创业支出（2项）</div>
-              <div class="upg-pill-val">¥${upgMoney(bizYearlySum, 0)}/年</div>
-              <div class="upg-pill-sub">${escapeHtml(bizSubText)}</div>
-            </div>
-            <div class="upg-pill-card">
-              <div class="upg-pill-label">草案 · 2027 全年总计</div>
-              <div class="upg-pill-val" style="color:#5a67d8;">¥${upgMoney(grandYearlySum, 0)}</div>
-              <div class="upg-pill-sub">完整覆盖全部 ${allRows.length} 个记账类目</div>
+              <div class="upg-pill-label">每年固定合计</div>
+              <div class="upg-pill-val">¥${upgMoney(fixedAll, 0)}</div>
+              <div class="upg-pill-sub">保险、旅行、礼物等，全年另外留</div>
             </div>
           </div>
 
-          <div class="upg-m4-presets">
-            <button type="button" class="upg-m4-filter-btn ${draft.preset === 'base2026' ? 'is-active' : ''}" onclick="upgApply2027Preset('base2026')">沿用 2026 预算基线</button>
-            <button type="button" class="upg-m4-filter-btn ${draft.preset === 'tight15' ? 'is-active' : ''}" onclick="upgApply2027Preset('tight15')">日常+弹性缩减 15%</button>
-            <button type="button" class="upg-m4-filter-btn ${draft.preset === 'tight25' ? 'is-active' : ''}" onclick="upgApply2027Preset('tight25')">日常+弹性缩减 25%</button>
-          </div>
+          ${isSaved ? '' : `<div class="upg-m4-presets">
+            <button type="button" class="upg-m4-filter-btn ${draft.preset === 'base' ? 'is-active' : ''}" onclick="upgApply2027Preset('base')">沿用 ${year - 1} 年</button>
+            <button type="button" class="upg-m4-filter-btn ${draft.preset === 'tight15' ? 'is-active' : ''}" onclick="upgApply2027Preset('tight15')">日常+弹性减 15%</button>
+            <button type="button" class="upg-m4-filter-btn ${draft.preset === 'tight25' ? 'is-active' : ''}" onclick="upgApply2027Preset('tight25')">日常+弹性减 25%</button>
+          </div>`}
 
-          <details class="upg-native-details">
-            <summary>📋 2027 年 24 类目草案明细配置（点此展开逐项试算）</summary>
-            <div class="rv-table-wrap" style="margin-top:10px;">
-              <table class="upg-track-table upg-m4-card-table">
-                <thead>
+          <div class="rv-table-wrap" style="margin-top:10px;">
+            <table class="upg-track-table upg-m4-card-table">
+              <thead>
+                <tr><th>类目</th><th>板块</th><th class="num">每月（× 12）</th><th class="num">每年固定</th><th class="num">全年预算</th><th>明细 / 怎么定的</th></tr>
+              </thead>
+              <tbody>
+                ${allRows.map(r => `
                   <tr>
-                    <th>类目</th>
-                    <th>所属板块</th>
-                    <th class="num">每月预算 (元/月)</th>
-                    <th class="num">全年预算 (元/年)</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  ${allRows.map(r => `
-                    <tr>
-                      <td data-label="类目"><strong>${r.id}. ${escapeHtml(r.name)}</strong></td>
-                      <td data-label="所属板块"><span class="upg-tag ${r.groupName.includes('创业') ? 'upg-tag-purple' : r.groupName.includes('刚性') ? 'upg-tag-blue' : 'upg-tag-green'}">${escapeHtml(r.groupName)}</span></td>
-                      <td data-label="每月预算" class="num">
-                        <input type="number" step="0.01" min="0" class="upg-m4-input-sm" value="${r.monthly}" onchange="upgUpdate2027Cat(${r.id}, 'monthly', this.value)" aria-label="${escapeHtml(r.name)}月度预算" />
-                      </td>
-                      <td data-label="全年预算" class="num">
-                        <input type="number" step="0.01" min="0" class="upg-m4-input-sm" value="${r.yearly}" onchange="upgUpdate2027Cat(${r.id}, 'yearly', this.value)" aria-label="${escapeHtml(r.name)}年度预算" />
-                      </td>
-                    </tr>`).join('')}
-                </tbody>
-              </table>
-            </div>
-          </details>
+                    <td data-label="类目"><strong>${r.id}. ${escapeHtml(r.name)}</strong></td>
+                    <td data-label="板块"><span class="upg-tag ${r.groupName.includes('创业') ? 'upg-tag-purple' : r.groupName.includes('刚性') ? 'upg-tag-blue' : 'upg-tag-green'}">${escapeHtml(r.groupName)}</span></td>
+                    <td data-label="每月（× 12）" class="num">
+                      <input type="number" step="0.01" min="0" class="upg-m4-input-sm" value="${r.monthly || ''}" placeholder="—" onchange="upgUpdate2027Cat(${r.id}, 'monthly', this.value)" aria-label="${escapeHtml(r.name)}每月预算" />
+                    </td>
+                    <td data-label="每年固定" class="num">
+                      <input type="number" step="0.01" min="0" class="upg-m4-input-sm" value="${r.fixed || ''}" placeholder="—" onchange="upgUpdate2027Cat(${r.id}, 'fixed', this.value)" aria-label="${escapeHtml(r.name)}每年固定预算" />
+                    </td>
+                    <td data-label="全年预算" class="num"><strong>¥${upgMoney(r.yearly, 0)}</strong></td>
+                    <td data-label="明细 / 怎么定的">
+                      <input type="text" maxlength="200" class="upg-m4-input-note" value="${escapeHtml(r.note)}" placeholder="填写构成明细或怎么定的" onchange="upgUpdate2027Cat(${r.id}, 'note', this.value)" aria-label="${escapeHtml(r.name)}明细说明" />
+                    </td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+          </div>
         </div>
       </details>
     `;

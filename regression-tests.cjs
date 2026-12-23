@@ -217,6 +217,11 @@ function build2026CategoriesFixture() {
   ];
 }
 
+// 固定「今天」，避免测试结果随真实日期变化
+class FixedDate extends Date {
+  constructor(...args) { if (args.length) super(...args); else super(2026, 11, 3, 12); }
+  static now() { return new Date(2026, 11, 3, 12).getTime(); }
+}
 function upgradeHarness(opts = {}) {
   const byId = new Map();
   const cache = new Map(Object.entries(opts.storage || {}));
@@ -390,7 +395,7 @@ function upgradeHarness(opts = {}) {
   };
 
   const context = vm.createContext({
-    console, crypto, Date, Math, Number, String, Array, Object, Set, Map, JSON, RegExp, Error, URL, URLSearchParams, Intl,
+    console, crypto, Date: FixedDate, Math, Number, String, Array, Object, Set, Map, JSON, RegExp, Error, URL, URLSearchParams, Intl,
     setTimeout() {}, clearTimeout() {}, setInterval() {}, clearInterval() {},
     requestAnimationFrame(fn) { if (typeof fn === 'function') fn(); },
     localStorage: {
@@ -558,11 +563,12 @@ test('upgrade.js: checkup business notes align to 2026 budget (¥9,000 & ¥5,000
   assert.equal(builderEl.previousElementSibling.id, 'budgetList');
   assert.match(builderEl.innerHTML, /<details class="upg-draft-2027-details" ontoggle=/);
   assert.doesNotMatch(builderEl.innerHTML, /<details class="upg-draft-2027-details" open/);
-  assert.match(builderEl.innerHTML, /2027 预算草稿箱（待 12 月中旬敲定后启用）/);
-  assert.match(builderEl.innerHTML, /默认折叠 · 当前按 2026 预算执行/);
+  assert.match(builderEl.innerHTML, /年预算 · 全年 ¥/);
+  assert.match(builderEl.innerHTML, /还没保存/);
+  assert.match(builderEl.innerHTML, /每月（× 12）/);
 });
 
-test('upgrade.js: cashflow calendar defaults to 8700, migrates stale 6000, syncs 2026 target, and derives recurring nodes dynamically', () => {
+test('upgrade.js: cashflow calendar replaces stale default burn, switches basis, and derives recurring nodes dynamically', () => {
   const h = upgradeHarness({
     storage: {
       'finance_sbx_demo_user_cashflow_sim': JSON.stringify({ livingBurn: 6000, newRentMonthly: 4000 })
@@ -570,8 +576,9 @@ test('upgrade.js: cashflow calendar defaults to 8700, migrates stale 6000, syncs
   });
   h.run('window.renderAssets()');
   const cfHtml = h.byId.get('upgCashflowCalendar').innerHTML;
-  assert.match(cfHtml, /月均基础生活消费扣除（元\/月）：<strong>¥8,700<\/strong>/);
-  assert.match(cfHtml, /🔗 同步 2026 月度目标/);
+  assert.match(cfHtml, /每月基础开销（元\/月）/);
+  assert.doesNotMatch(cfHtml, /自己填的金额/);
+  assert.match(cfHtml, /按预算估/);
   assert.match(cfHtml, /换房后预估月租（试算用，元\/月）/);
   assert.doesNotMatch(cfHtml, /🔗 同步 2027 预算|2027 新租目标月租/);
   // Dynamically inferred from authenticated ledger history
@@ -579,11 +586,48 @@ test('upgrade.js: cashflow calendar defaults to 8700, migrates stale 6000, syncs
   assert.match(cfHtml, /02-14 中端保险续期/);
   assert.match(cfHtml, /2027-03 旧押金退回 \+¥6,000/);
 
-  // Clicking sync pulls 2026 monthly target (8700)
+  // 手动填写后可一键切回按预算估：16 项 104,400 + 创业 5,000 + 水电通信（扣掉单列的宽带）
   h.run('window.upgUpdateCashflowSim({ livingBurn: 5500 })');
   assert.match(h.byId.get('upgCashflowCalendar').innerHTML, /<strong>¥5,500<\/strong>/);
-  h.run('window.upgSyncCashflowLivingFromBudget()');
-  assert.match(h.byId.get('upgCashflowCalendar').innerHTML, /<strong>¥8,700<\/strong>/);
+  h.run(`window.upgSetBurnBasis('budget')`);
+  assert.match(h.byId.get('upgCashflowCalendar').innerHTML, /（按年度预算）/);
+  assert.doesNotMatch(h.byId.get('upgCashflowCalendar').innerHTML, /<strong>¥5,500<\/strong>（自己填的金额）/);
+});
+
+test('upgrade.js: budget with monthly/fixed split commits exact totals and drives the matching year only', async () => {
+  const h = upgradeHarness();
+  h.run(`
+    globalThis.confirm = () => true;
+    globalThis.__saved = null;
+    rvSave = async (next) => { reviewData = next; globalThis.__saved = next; return true; };
+    window.renderBudgetStatus();
+  `);
+  const Y = 2027;
+  for (const c of build2026CategoriesFixture()) h.run(`window.upgUpdate2027Cat(${c.id}, 'monthly', 0); window.upgUpdate2027Cat(${c.id}, 'fixed', 0)`);
+  h.run(`window.upgUpdate2027Cat(3, 'fixed', 2900); window.upgUpdate2027Cat(6, 'monthly', 1800); window.upgUpdate2027Cat(9, 'monthly', 1000); window.upgUpdate2027Cat(21, 'monthly', 500); window.upgUpdate2027Cat(21, 'fixed', 4000)`);
+  await h.run('window.upgCommit2027Budget()');
+  const saved = JSON.parse(h.run(`JSON.stringify(__saved.budgetYears['${Y}'].current)`));
+  const get = id => saved.find(c => c.id === id);
+  assert.equal(get(3).yearly, 2900);
+  assert.equal(get(6).yearly, 21600);
+  assert.equal(get(21).yearly, 10000);
+  assert.equal(get(21).monthly, 500);
+  assert.equal(saved.reduce((t, c) => t + c.yearly, 0), 2900 + 21600 + 12000 + 10000);
+  // 2026 年预算原样不动
+  assert.equal(h.run(`reviewData.budgetYears['2026'].current.find(c => c.id === 9).yearly`), 6000);
+});
+
+test('review.js: adding or removing a category keeps the year budget amounts', () => {
+  const h = upgradeHarness();
+  h.run(`
+    reviewData.budgetYears['2027'] = { createdAt: '', original: [], current: categories.map(c => ({ ...c, yearly: c.id === 6 ? 21600 : c.yearly, ...(c.id === 6 ? { monthly: 1800 } : {}) })), history: [] };
+  `);
+  const c6 = JSON.parse(h.run(`JSON.stringify(rvBudget(2027).find(c => c.id === 6))`));
+  assert.equal(c6.yearly, 21600);
+  assert.equal(h.run(`rvYearly(categories.find(c => c.id === 6), 2027)`), 21600);
+  assert.equal(h.run(`rvYearly(categories.find(c => c.id === 6), 2026)`), 24000);
+  h.run(`globalThis.__c = { yearly: 21600, monthly: 1800 }; rvSetYearly(__c, 12000)`);
+  assert.equal(h.run('__c.monthly * 12 <= __c.yearly'), true);
 });
 
 test('upgrade.js: v2 prefs omitting varTargetMode preserves positive varMonthlyTarget, dynamic dining & checkup year react live, and pre-hydration cashflow_sim does not lock stale sum', () => {
@@ -625,22 +669,21 @@ test('upgrade.js: v2 prefs omitting varTargetMode preserves positive varMonthlyT
     }
   });
   preHydration.run('window.renderAssets()');
-  assert.match(preHydration.byId.get('upgCashflowCalendar').innerHTML, /<strong>¥8,200<\/strong>/);
+  assert.match(preHydration.byId.get('upgCashflowCalendar').innerHTML, /每月基础开销/);
   const preCache = JSON.parse(preHydration.cache.get('finance_sbx_demo_user_cashflow_sim'));
   assert.equal(preCache.livingBurn, 6000);
   assert.equal(preCache.simVersion, undefined);
 
-  // Hydrate full 24 backup categories -> cashflow_sim now migrates and locks 8700
+  // Hydrate full 24 backup categories -> the estimate stays live, nothing gets locked in storage
   const fullCats = build2026CategoriesFixture();
   preHydration.run(`
     categories = ${JSON.stringify(fullCats)};
     reviewData.budgetYears['2026'] = { createdAt: '2026-01-01T00:00:00Z', original: categories, current: categories, history: [] };
     window.renderAssets();
   `);
-  assert.match(preHydration.byId.get('upgCashflowCalendar').innerHTML, /<strong>¥8,700<\/strong>/);
+  assert.doesNotMatch(preHydration.byId.get('upgCashflowCalendar').innerHTML, /自己填的金额/);
   const postCache = JSON.parse(preHydration.cache.get('finance_sbx_demo_user_cashflow_sim'));
-  assert.equal(postCache.livingBurn, 8700);
-  assert.equal(postCache.simVersion, 2);
+  assert.equal(postCache.simVersion, undefined);
 });
 
 test('public repository files contain zero hardcoded personal names, medical history, card digits, or private balances', () => {
@@ -784,4 +827,43 @@ test('password visibility toggle switches input type and button state across log
   assert.match(html, /togglePasswordVisibility\('newPassword2', this\)/);
   assert.match(html, /togglePasswordVisibility\('recoveryNewPassword', this\)/);
   assert.match(html, /togglePasswordVisibility\('recoveryNewPassword2', this\)/);
+});
+
+test('upgrade.js: budget breakdown notes persist on commit and render in budget table & editor', async () => {
+  const h = upgradeHarness();
+  h.run(`
+    globalThis.confirm = () => true;
+    globalThis.__saved = null;
+    rvSave = async (next) => { reviewData = next; globalThis.__saved = next; return true; };
+    window.renderBudgetStatus();
+  `);
+  h.run(`
+    window.upgUpdate2027Cat(2, 'monthly', 450);
+    window.upgUpdate2027Cat(2, 'fixed', 1500);
+    window.upgUpdate2027Cat(2, 'note', '450×12，冬天取暖另加 1,500');
+  `);
+  await h.run('window.upgCommit2027Budget()');
+  const savedCat2 = JSON.parse(h.run(`JSON.stringify(__saved.budgetYears['2027'].current.find(c => c.id === 2))`));
+  assert.equal(savedCat2.yearly, 6900);
+  assert.equal(savedCat2.monthly, 450);
+  assert.equal(savedCat2.note, '450×12，冬天取暖另加 1,500');
+
+  // Verify editor markup renders the note input cleanly
+  const editorHtml = h.byId.get('upgBudget2027Builder').innerHTML;
+  assert.match(editorHtml, /明细 \/ 怎么定的/);
+  assert.match(editorHtml, /450×12，冬天取暖另加 1,500/);
+
+  // Verify #budgetList table renders the note column when switched to 2027
+  h.run(`
+    const thead = { innerHTML: '' };
+    const tbody = { innerHTML: '' };
+    document.getElementById('budgetList').querySelector = (sel) => sel.includes('thead') ? thead : tbody;
+    globalThis.__bHead = thead;
+    globalThis.__bBody = tbody;
+    scopeBudgetYear = 2027;
+    window.renderBudgetStatus();
+  `);
+  assert.match(h.run('__bHead.innerHTML'), /明细 \/ 怎么定的/);
+  assert.match(h.run('__bBody.innerHTML'), /450×12，冬天取暖另加 1,500/);
+  assert.match(h.run('__bBody.innerHTML'), /每月 ¥450 × 12 \+ 每年 ¥1,500/);
 });
