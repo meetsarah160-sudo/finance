@@ -1833,9 +1833,11 @@
     const merged = upgMergedBudgetCats(year);
     const hasYearBudget = merged.some(c => c.hasBudgetYear);
     const hasAnyNote = hasYearBudget && merged.some(c => c.note || c.monthly != null);
+    const table = host.querySelector('.rv-table');
     const thead = host.querySelector('.rv-table thead');
     const tbody = host.querySelector('.rv-table tbody');
     if (!tbody) return;
+    if (table && table.classList) table.classList.add('upg-budget-list-table');
 
     if (thead) {
       thead.innerHTML = hasAnyNote
@@ -1871,14 +1873,14 @@
         if (bAmt > 0) scopeHint = `<div class="upg-row-sub">个人 ¥${upgMoney(pAmt)} · 创业单笔覆盖 ¥${upgMoney(bAmt)}</div>`;
       }
       const noteCell = hasAnyNote
-        ? `<td class="upg-budget-note-cell">${c.note ? escapeHtml(c.note) : '<span style="color:#a0aec0;">—</span>'}</td>`
+        ? `<td data-label="明细 / 怎么定的" class="upg-budget-note-cell${c.note ? '' : ' is-empty'}">${c.note ? escapeHtml(c.note) : '<span style="color:#a0aec0;">—</span>'}</td>`
         : '';
       return `<tr>
-        <td><button class="text-button" onclick="rvCategoryRecords(${Number(c.id)},${year})">${escapeHtml(c.name)}</button>${scopeHint}</td>
-        <td>${budgetCell}${splitHint}</td>
+        <td data-label="类目"><button class="text-button" onclick="rvCategoryRecords(${Number(c.id)},${year})">${escapeHtml(c.name)}</button>${scopeHint}</td>
+        <td data-label="年度预算">${budgetCell}${splitHint}</td>
         ${noteCell}
-        <td>${typeof scopeMoney === 'function' ? scopeMoney(amount) : '¥' + upgMoney(amount)}</td>
-        <td>${remCell}</td>
+        <td data-label="净付款">${typeof scopeMoney === 'function' ? scopeMoney(amount) : '¥' + upgMoney(amount)}</td>
+        <td data-label="年度剩余">${remCell}</td>
       </tr>`;
     }).join('');
   }

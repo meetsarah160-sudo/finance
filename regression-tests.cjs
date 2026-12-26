@@ -866,4 +866,13 @@ test('upgrade.js: budget breakdown notes persist on commit and render in budget 
   assert.match(h.run('__bHead.innerHTML'), /明细 \/ 怎么定的/);
   assert.match(h.run('__bBody.innerHTML'), /450×12，冬天取暖另加 1,500/);
   assert.match(h.run('__bBody.innerHTML'), /每月 ¥450 × 12 \+ 每年 ¥1,500/);
+  assert.match(h.run('__bBody.innerHTML'), /data-label="明细 \/ 怎么定的"/);
+  assert.match(h.run('__bBody.innerHTML'), /data-label="年度剩余"/);
+});
+
+test('mobile ergonomics: upgrade.css sets 16px inputs to prevent iOS zoom and turns budget table into cards on narrow screens', () => {
+  const css = fs.readFileSync(__dirname + '/upgrade.css', 'utf8');
+  assert.match(css, /@media\s*\(max-width:\s*768px\)/);
+  assert.match(css, /font-size:\s*16px\s*!important/);
+  assert.match(css, /#budgetList\s+\.upg-budget-list-table\s+tr/);
 });
