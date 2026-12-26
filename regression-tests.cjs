@@ -875,4 +875,6 @@ test('mobile ergonomics: upgrade.css sets 16px inputs to prevent iOS zoom and tu
   assert.match(css, /@media\s*\(max-width:\s*768px\)/);
   assert.match(css, /font-size:\s*16px\s*!important/);
   assert.match(css, /#budgetList\s+\.upg-budget-list-table\s+tr/);
+  assert.doesNotMatch(css, /#budgetList\s+\.rv-table\s+td:nth-child\(n\+2\)/);
+  assert.match(css, /#budgetList\s+\.upg-budget-list-table\s+td\s*\{[\s\S]*white-space:\s*normal\s*!important/);
 });
